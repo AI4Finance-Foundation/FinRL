@@ -74,6 +74,10 @@ class StockTradingEnv(gym.Env):
             low=-np.inf, high=np.inf, shape=(self.state_space,)
         )
         self.data = self.df.loc[self.day, :]
+        # df does not change for the lifetime of the env, so the two unique() scans
+        # (tens of thousands of rows) are done once here instead of on every step.
+        self._num_days = len(self.df.index.unique())
+        self._num_tics = len(self.df.tic.unique())
         self.terminal = False
         self.make_plots = make_plots
         self.print_verbosity = print_verbosity
@@ -227,7 +231,7 @@ class StockTradingEnv(gym.Env):
         plt.close()
 
     def step(self, actions):
-        self.terminal = self.day >= len(self.df.index.unique()) - 1
+        self.terminal = self.day >= self._num_days - 1
         if self.terminal:
             # print(f"Episode: {self.episode}")
             if self.make_plots:
@@ -347,9 +351,9 @@ class StockTradingEnv(gym.Env):
             self.day += 1
             self.data = self.df.loc[self.day, :]
             if self.turbulence_threshold is not None:
-                if len(self.df.tic.unique()) == 1:
+                if self._num_tics == 1:
                     self.turbulence = self.data[self.risk_indicator_col]
-                elif len(self.df.tic.unique()) > 1:
+                elif self._num_tics > 1:
                     self.turbulence = self.data[self.risk_indicator_col].values[0]
             self.state = self._update_state()
             active = self._active_mask()
@@ -470,15 +474,15 @@ class StockTradingEnv(gym.Env):
         return state
 
     def _get_date(self):
-        if len(self.df.tic.unique()) > 1:
-            date = self.data.date.unique()[0]
+        if self._num_tics > 1:
+            date = self.data.date.iloc[0]
         else:
             date = self.data.date
         return date
 
     # add save_state_memory to preserve state in the trading process
     def save_state_memory(self):
-        if len(self.df.tic.unique()) > 1:
+        if self._num_tics > 1:
             # date and close price length must match actions length
             date_list = self.date_memory[:-1]
             df_date = pd.DataFrame(date_list)
@@ -517,7 +521,7 @@ class StockTradingEnv(gym.Env):
         return df_account_value
 
     def save_action_memory(self):
-        if len(self.df.tic.unique()) > 1:
+        if self._num_tics > 1:
             # date and close price length must match actions length
             df_actions = pd.DataFrame(
                 self.actions_memory,
