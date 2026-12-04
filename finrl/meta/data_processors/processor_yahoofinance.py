@@ -281,7 +281,7 @@ class YahooFinanceProcessor:
         trading_days = self.get_trading_days(start=self.start, end=self.end)
         # produce full timestamp index
         if self.time_interval == "1d":
-            times = trading_days
+            times = pd.DatetimeIndex(trading_days, tz=NY)
         elif self.time_interval == "1m":
             times = []
             for day in trading_days:
@@ -299,7 +299,9 @@ class YahooFinanceProcessor:
         new_df = pd.DataFrame()
         for tic in tic_list:
             tmp_df = pd.DataFrame(
-                columns=["open", "high", "low", "close", "volume"], index=times
+                columns=["open", "high", "low", "close", "volume"],
+                index=times,
+                dtype=float,
             )
             tic_df = df[
                 df.tic == tic
@@ -313,45 +315,16 @@ class YahooFinanceProcessor:
                 tmp_df.loc[tmp_timestamp] = tic_df.iloc[i][
                     ["open", "high", "low", "close", "volume"]
                 ]
-            # print("(9) tmp_df\n", tmp_df.to_string()) # print ALL dataframe to check for missing rows from download
+            tmp_df = tmp_df.sort_index()
 
-            # if close on start date is NaN, fill data with first valid close
-            # and set volume to 0.
-            if str(tmp_df.iloc[0]["close"]) == "nan":
-                print("NaN data on start date, fill using first valid data.")
-                for i in range(tmp_df.shape[0]):
-                    if str(tmp_df.iloc[i]["close"]) != "nan":
-                        first_valid_close = tmp_df.iloc[i]["close"]
-                        tmp_df.iloc[0] = [
-                            first_valid_close,
-                            first_valid_close,
-                            first_valid_close,
-                            first_valid_close,
-                            0.0,
-                        ]
-                        break
+            # A zero price marks the asset as unavailable until its first bar.
+            if pd.isna(tmp_df.iloc[0]["close"]):
+                tmp_df.iloc[0] = 0.0
 
-            # if the close price of the first row is still NaN (All the prices are NaN in this case)
-            if str(tmp_df.iloc[0]["close"]) == "nan":
-                print(
-                    "Missing data for ticker: ",
-                    tic,
-                    " . The prices are all NaN. Fill with 0.",
-                )
-                tmp_df.iloc[0] = [
-                    0.0,
-                    0.0,
-                    0.0,
-                    0.0,
-                    0.0,
-                ]
-
-            # fill NaN data with previous close and set volume to 0.
-            for i in range(tmp_df.shape[0]):
-                if str(tmp_df.iloc[i]["close"]) == "nan":
+            # Carry the last available close across gaps with no observed trades.
+            for i in range(1, len(tmp_df)):
+                if pd.isna(tmp_df.iloc[i]["close"]):
                     previous_close = tmp_df.iloc[i - 1]["close"]
-                    if str(previous_close) == "nan":
-                        raise ValueError
                     tmp_df.iloc[i] = [
                         previous_close,
                         previous_close,
@@ -362,7 +335,6 @@ class YahooFinanceProcessor:
                     # print(tmp_df.iloc[i], " Filled NaN data with previous close and set volume to 0. ticker: ", tic)
 
             # merge single ticker data to new DataFrame
-            tmp_df = tmp_df.astype(float)
             tmp_df["tic"] = tic
             new_df = pd.concat([new_df, tmp_df])
 
@@ -436,52 +408,35 @@ class YahooFinanceProcessor:
     def calculate_turbulence(
         self, data: pd.DataFrame, time_period: int = 252
     ) -> pd.DataFrame:
-        # can add other market assets
-        df = data.copy()
-        df_price_pivot = df.pivot(index="timestamp", columns="tic", values="close")
-        # use returns to calculate turbulence
-        df_price_pivot = df_price_pivot.pct_change()
-
-        unique_date = df.timestamp.unique()
-        # start after a fixed timestamp period
-        start = time_period
-        turbulence_index = [0] * start
-        # turbulence_index = [0]
+        prices = data.pivot(
+            index="timestamp", columns="tic", values="close"
+        ).sort_index()
+        # An unavailable asset has no return when trading begins.
+        returns = prices.mask(prices.eq(0)).pct_change(fill_method=None)
+        returns = returns.where(np.isfinite(returns))
+        turbulence_index = np.zeros(len(returns))
         count = 0
-        for i in range(start, len(unique_date)):
-            current_price = df_price_pivot[df_price_pivot.index == unique_date[i]]
-            # use one year rolling window to calcualte covariance
-            hist_price = df_price_pivot[
-                (df_price_pivot.index < unique_date[i])
-                & (df_price_pivot.index >= unique_date[i - time_period])
-            ]
-            # Drop tickers which has number missing values more than the "oldest" ticker
-            filtered_hist_price = hist_price.iloc[
-                hist_price.isna().sum().min() :
-            ].dropna(axis=1)
+        for i in range(time_period, len(returns)):
+            current = returns.iloc[i].dropna()
+            history = returns.iloc[i - time_period : i][current.index]
+            if history.empty:
+                continue
+            # Use the history shared by the longest-traded assets in the window.
+            history = history.iloc[history.isna().sum().min() :].dropna(axis=1)
+            if history.empty or len(history) < 2:
+                continue
 
-            cov_temp = filtered_hist_price.cov()
-            current_temp = current_price[[x for x in filtered_hist_price]] - np.mean(
-                filtered_hist_price, axis=0
-            )
-            temp = current_temp.values.dot(np.linalg.pinv(cov_temp)).dot(
-                current_temp.values.T
-            )
-            if temp > 0:
+            deviation = (current[history.columns] - history.mean()).to_numpy()
+            covariance = history.cov().to_numpy()
+            score = deviation @ np.linalg.pinv(covariance) @ deviation
+            if score > 0:
                 count += 1
                 if count > 2:
-                    turbulence_temp = temp[0][0]
-                else:
-                    # avoid large outlier because of the calculation just begins
-                    turbulence_temp = 0
-            else:
-                turbulence_temp = 0
-            turbulence_index.append(turbulence_temp)
+                    turbulence_index[i] = score
 
-        turbulence_index = pd.DataFrame(
-            {"timestamp": df_price_pivot.index, "turbulence": turbulence_index}
+        return pd.DataFrame(
+            {"timestamp": returns.index, "turbulence": turbulence_index}
         )
-        return turbulence_index
 
     def add_turbulence(
         self, data: pd.DataFrame, time_period: int = 252
@@ -500,34 +455,36 @@ class YahooFinanceProcessor:
     def df_to_array(
         self, df: pd.DataFrame, tech_indicator_list: list[str], if_vix: bool
     ) -> list[np.ndarray]:
-        df = df.copy()
+        time_column = "timestamp" if "timestamp" in df else "date"
+        volatility_column = "VIXY" if if_vix else "turbulence"
+        columns = list(dict.fromkeys(["close", *tech_indicator_list]))
+        aligned = (
+            df.set_index([time_column, "tic"])[columns]
+            .unstack("tic")
+            .sort_index()
+            .ffill()
+            .fillna(0.0)
+        )
+        prices = aligned["close"].sort_index(axis=1)
+        indicator_order = pd.MultiIndex.from_product(
+            [prices.columns, tech_indicator_list]
+        )
+        indicators = aligned.swaplevel(axis=1).reindex(columns=indicator_order)
 
-        # Align dates across all tickers to prevent shape mismatch in np.hstack
-        df = df.set_index(["date", "tic"]).unstack(level=1)
-        df = df.ffill().bfill()
-        df = df.stack(level=1, dropna=False).reset_index()
-        df = df.sort_values(by=["date", "tic"]).reset_index(drop=True)
-
-        unique_ticker = df.tic.unique()
-        if_first_time = True
-        for tic in unique_ticker:
-            if if_first_time:
-                price_array = df[df.tic == tic][["close"]].values
-                tech_array = df[df.tic == tic][tech_indicator_list].values
-                if if_vix:
-                    turbulence_array = df[df.tic == tic]["VIXY"].values
-                else:
-                    turbulence_array = df[df.tic == tic]["turbulence"].values
-                if_first_time = False
-            else:
-                price_array = np.hstack(
-                    [price_array, df[df.tic == tic][["close"]].values]
-                )
-                tech_array = np.hstack(
-                    [tech_array, df[df.tic == tic][tech_indicator_list].values]
-                )
-        # print("Successfully transformed into array")
-        return price_array, tech_array, turbulence_array
+        # Volatility is market-wide, including dates when a ticker has no bar.
+        volatility = (
+            df.sort_values("tic")
+            .groupby(time_column)[volatility_column]
+            .first()
+            .reindex(prices.index)
+            .ffill()
+            .fillna(0.0)
+        )
+        return (
+            prices.to_numpy(copy=True),
+            indicators.to_numpy(copy=True),
+            volatility.to_numpy(copy=True),
+        )
 
     def get_trading_days(self, start: str, end: str) -> list[str]:
         nyse = tc.get_calendar("NYSE")
