@@ -75,6 +75,24 @@ groups that can be joined into a trading state.
     eurusd_with_macro = processor.add_macro_features(eurusd_df_finrl, macro_df,
                                                      date_column = 'date')
 
+**using Polygon.io (Massive) for US stock bars**
+
+Polygon.io, now branded Massive, provides US stock bars from one minute to one
+week. The Polygon processor calls Polygon's aggregates endpoint through
+`WebRouter <https://github.com/Nimbleway/webrouter>`_ with your Polygon key,
+follows paging, and returns FinRL's ``timestamp``/OHLCV/``tic`` frame in New
+York time. Install it with ``pip install "webrouter>=0.17"`` (Python 3.11+).
+
+..  code-block:: python
+    from finrl.meta.data_processor import DataProcessor
+
+    dp = DataProcessor(data_source = 'polygon', API_KEY = 'your-polygon-key')
+    aapl_df_polygon = dp.download_data(ticker_list = ['AAPL'],
+                                       start_date = '2020-01-01',
+                                       end_date = '2020-01-31',
+                                       time_interval = '1D')
+    aapl_df_polygon = dp.clean_data(aapl_df_polygon)
+
 Data for the chosen ticker
 ----------------------------------------
 ..  code-block:: python
