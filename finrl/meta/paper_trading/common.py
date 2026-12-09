@@ -799,7 +799,8 @@ def test(
 
 # -----------------------------------------------------------------------------------------------------------------------------------------
 
-import alpaca_trade_api as tradeapi
+from alpaca.trading.client import TradingClient
+from alpaca.trading.requests import GetPortfolioHistoryRequest
 import pandas_market_calendars as tc
 import pandas as pd
 import yfinance as yf
@@ -818,12 +819,27 @@ def get_trading_days(start, end):
 
 
 def alpaca_history(key, secret, url, start, end):
-    api = tradeapi.REST(key, secret, url, "v2")
+    api = TradingClient(
+        key,
+        secret,
+        paper=url is None or "paper" in url,
+        url_override=url,
+    )
     trading_days = get_trading_days(start, end)
     df = pd.DataFrame()
     for day in trading_days:
-        history = api.get_portfolio_history(date_start=day, timeframe="5Min").df
-        df = pd.concat([df, history.iloc[:78]])
+        history = api.get_portfolio_history(
+            GetPortfolioHistoryRequest(
+                start=pd.Timestamp(day).to_pydatetime(), timeframe="5Min"
+            )
+        )
+        history_df = pd.DataFrame(
+            {
+                "timestamp": pd.to_datetime(history.timestamp, unit="s", utc=True),
+                "equity": history.equity,
+            }
+        )
+        df = pd.concat([df, history_df.iloc[:78]])
     equities = df.equity.values
     cumu_returns = equities / equities[0]
     cumu_returns = cumu_returns[~np.isnan(cumu_returns)]

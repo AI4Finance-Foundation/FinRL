@@ -6,11 +6,14 @@ import datetime
 import threading
 import time
 
-import alpaca_trade_api as tradeapi
 import gym
 import numpy as np
 import pandas as pd
 import torch
+from alpaca.data.historical import StockHistoricalDataClient
+from alpaca.trading.client import TradingClient
+from alpaca.trading.enums import OrderSide, QueryOrderStatus, TimeInForce
+from alpaca.trading.requests import GetOrdersRequest, MarketOrderRequest
 
 from finrl.meta.data_processors.processor_alpaca import AlpacaProcessor
 from finrl.meta.paper_trading.common import AgentPPO
@@ -94,7 +97,13 @@ class PaperTradingAlpaca:
 
         # connect to Alpaca trading API
         try:
-            self.alpaca = tradeapi.REST(API_KEY, API_SECRET, API_BASE_URL, "v2")
+            self.alpaca = TradingClient(
+                API_KEY,
+                API_SECRET,
+                paper=API_BASE_URL is None or "paper" in API_BASE_URL,
+                url_override=API_BASE_URL,
+            )
+            self.data_client = StockHistoricalDataClient(API_KEY, API_SECRET)
         except:
             raise ValueError(
                 "Fail to connect Alpaca. Please check account info and internet connection."
@@ -145,9 +154,9 @@ class PaperTradingAlpaca:
         return latency
 
     def run(self):
-        orders = self.alpaca.list_orders(status="open")
+        orders = self.alpaca.get_orders(GetOrdersRequest(status=QueryOrderStatus.OPEN))
         for order in orders:
-            self.alpaca.cancel_order(order.id)
+            self.alpaca.cancel_order_by_id(order.id)
 
         # Wait for market to open.
         print("Waiting for market to open...")
@@ -169,7 +178,7 @@ class PaperTradingAlpaca:
 
                 threads = []
                 submitted = []
-                positions = self.alpaca.list_positions()
+                positions = self.alpaca.get_all_positions()
                 for position in positions:
                     if position.side == "long":
                         orderSide = "sell"
@@ -293,7 +302,7 @@ class PaperTradingAlpaca:
         else:  # sell all when turbulence
             threads = []
             submitted = []
-            positions = self.alpaca.list_positions()
+            positions = self.alpaca.get_all_positions()
             for position in positions:
                 if position.side == "long":
                     orderSide = "sell"
@@ -319,7 +328,7 @@ class PaperTradingAlpaca:
         return failed
 
     def get_state(self):
-        alpaca = AlpacaProcessor(api=self.alpaca)
+        alpaca = AlpacaProcessor(client=self.data_client)
         price, tech, turbulence = alpaca.fetch_latest_data(
             ticker_list=self.stockUniverse,
             time_interval="1Min",
@@ -332,7 +341,7 @@ class PaperTradingAlpaca:
         ).astype(np.float32)
 
         tech = tech * 2**-7
-        positions = self.alpaca.list_positions()
+        positions = self.alpaca.get_all_positions()
         stocks = [0] * len(self.stockUniverse)
         for position in positions:
             ind = self.stockUniverse.index(position.symbol)
@@ -366,7 +375,13 @@ class PaperTradingAlpaca:
     def submitOrder(self, qty, stock, side, resp):
         if qty > 0:
             try:
-                self.alpaca.submit_order(stock, qty, side, "market", "day")
+                order_data = MarketOrderRequest(
+                    symbol=stock,
+                    qty=qty,
+                    side=OrderSide.BUY if side == "buy" else OrderSide.SELL,
+                    time_in_force=TimeInForce.DAY,
+                )
+                self.alpaca.submit_order(order_data)
                 print(
                     "Market order of | "
                     + str(qty)

@@ -14,8 +14,6 @@ from alpaca.data.requests import StockBarsRequest
 from alpaca.data.timeframe import TimeFrame
 from stockstats import StockDataFrame as Sdf
 
-# import alpaca_trade_api as tradeapi
-
 
 class AlpacaProcessor:
     def __init__(self, API_KEY=None, API_SECRET=None, API_BASE_URL=None, client=None):
@@ -42,7 +40,7 @@ class AlpacaProcessor:
         self, ticker_list, start_date, end_date, time_interval
     ) -> pd.DataFrame:
         """
-        Downloads data using Alpaca's tradeapi.REST method.
+        Downloads data using Alpaca's StockHistoricalDataClient.
 
         Parameters:
         - ticker_list : list of strings, each string is a ticker
@@ -77,7 +75,7 @@ class AlpacaProcessor:
 
             bars = future.result()
             # fix start
-            # Reorganize the dataframes to be in original alpaca_trade_api structure
+            # Reorganize the dataframes into the common FinRL stock data layout
             # Rename the existing 'symbol' column if it exists
             if not bars.empty:
 

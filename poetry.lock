@@ -183,29 +183,6 @@ typing-extensions = {version = "*", markers = "python_version < \"3.14\""}
 test = ["gym (>=0.23,<1.0)", "pytest (>=7.0)"]
 
 [[package]]
-name = "alpaca-trade-api"
-version = "3.0.0"
-description = "Alpaca API python client"
-optional = false
-python-versions = "*"
-files = [
-    {file = "alpaca-trade-api-3.0.0.tar.gz", hash = "sha256:1174110801ff27af6d076031a4a685c6b7ce3cfdfd87be64572a52a7543011f7"},
-    {file = "alpaca_trade_api-3.0.0-py3-none-any.whl", hash = "sha256:30a00a75ff5a7db7f43d1bb273e199597f4f2441f25dec478388b2b43fb9ea1e"},
-]
-
-[package.dependencies]
-aiohttp = "3.8.1"
-deprecation = "2.1.0"
-msgpack = "1.0.3"
-numpy = ">=1.11.1"
-pandas = ">=0.18.1"
-PyYAML = "6.0"
-requests = ">2,<3"
-urllib3 = ">1.24,<2"
-websocket-client = ">=0.56.0,<2"
-websockets = ">=9.0,<11"
-
-[[package]]
 name = "ansicon"
 version = "1.89.0"
 description = "Python wrapper for loading Jason Hood's ANSICON"
