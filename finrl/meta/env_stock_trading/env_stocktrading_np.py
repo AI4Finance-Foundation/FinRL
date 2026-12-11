@@ -83,6 +83,7 @@ class StockTradingEnv(gym.Env):
         seed=None,
         options=None,
     ):
+        super().reset(seed=seed)
         self.day = 0
         price = self.price_ary[self.day]
 
