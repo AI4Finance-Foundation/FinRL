@@ -40,6 +40,13 @@ class YahooFinanceProcessor:
     def __init__(self):
         pass
 
+    @staticmethod
+    def _normalize_timestamp(series: pd.Series) -> pd.Series:
+        timestamps = pd.to_datetime(series)
+        if isinstance(timestamps.dtype, pd.DatetimeTZDtype):
+            timestamps = timestamps.dt.tz_convert("America/New_York").dt.tz_localize(None)
+        return timestamps
+
     """
     Param
     ----------
@@ -251,7 +258,6 @@ class YahooFinanceProcessor:
                     start=current_tic_start_date,
                     end=current_tic_start_date + delta,
                     interval=self.time_interval,
-                    proxy=proxy,
                 )
                 if temp_df.columns.nlevels != 1:
                     temp_df.columns = temp_df.columns.droplevel(1)
@@ -405,6 +411,10 @@ class YahooFinanceProcessor:
                     )
                 except Exception as e:
                     print(e)
+            df["timestamp"] = self._normalize_timestamp(df["timestamp"])
+            indicator_df["timestamp"] = self._normalize_timestamp(
+                indicator_df["timestamp"]
+            )
             df = df.merge(
                 indicator_df[["tic", "timestamp", indicator]],
                 on=["tic", "timestamp"],
@@ -429,6 +439,8 @@ class YahooFinanceProcessor:
 
         df = data.copy()
         print("df\n", df)
+        df["timestamp"] = self._normalize_timestamp(df["timestamp"])
+        vix["timestamp"] = self._normalize_timestamp(vix["timestamp"])
         df = df.merge(vix, on="timestamp")
         df = df.sort_values(["timestamp", "tic"]).reset_index(drop=True)
         return df
@@ -493,6 +505,10 @@ class YahooFinanceProcessor:
         """
         df = data.copy()
         turbulence_index = self.calculate_turbulence(df, time_period=time_period)
+        df["timestamp"] = self._normalize_timestamp(df["timestamp"])
+        turbulence_index["timestamp"] = self._normalize_timestamp(
+            turbulence_index["timestamp"]
+        )
         df = df.merge(turbulence_index, on="timestamp")
         df = df.sort_values(["timestamp", "tic"]).reset_index(drop=True)
         return df

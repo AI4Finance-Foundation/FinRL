@@ -261,10 +261,18 @@ class AlpacaPaperTrading:
                     tmp_cash = 0
                 else:
                     tmp_cash = self.cash
-                buy_num_shares = min(
-                    tmp_cash // self.price[index], abs(int(action[index]))
-                )
-                qty = abs(int(buy_num_shares))
+                price = self.price[index]
+                if (
+                    not np.isfinite(tmp_cash)
+                    or not np.isfinite(price)
+                    or price <= 0
+                ):
+                    qty = 0
+                else:
+                    buy_num_shares = min(
+                        tmp_cash // price, abs(int(action[index]))
+                    )
+                    qty = abs(int(buy_num_shares)) if np.isfinite(buy_num_shares) else 0
                 respSO = []
                 tSubmitOrder = threading.Thread(
                     target=self.submitOrder,
