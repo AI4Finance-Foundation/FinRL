@@ -268,16 +268,10 @@ class PaperTradingAlpaca:
                 else:
                     tmp_cash = self.cash
                 price = self.price[index]
-                if (
-                    not np.isfinite(tmp_cash)
-                    or not np.isfinite(price)
-                    or price <= 0
-                ):
+                if not np.isfinite(tmp_cash) or not np.isfinite(price) or price <= 0:
                     qty = 0
                 else:
-                    buy_num_shares = min(
-                        tmp_cash // price, abs(int(action[index]))
-                    )
+                    buy_num_shares = min(tmp_cash // price, abs(int(action[index])))
                     qty = abs(int(buy_num_shares)) if np.isfinite(buy_num_shares) else 0
                 respSO = []
                 submitted.append((qty, self.stockUniverse[index], "buy", respSO))

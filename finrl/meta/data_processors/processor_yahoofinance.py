@@ -44,7 +44,9 @@ class YahooFinanceProcessor:
     def _normalize_timestamp(series: pd.Series) -> pd.Series:
         timestamps = pd.to_datetime(series)
         if isinstance(timestamps.dtype, pd.DatetimeTZDtype):
-            timestamps = timestamps.dt.tz_convert("America/New_York").dt.tz_localize(None)
+            timestamps = timestamps.dt.tz_convert("America/New_York").dt.tz_localize(
+                None
+            )
         return timestamps
 
     """
