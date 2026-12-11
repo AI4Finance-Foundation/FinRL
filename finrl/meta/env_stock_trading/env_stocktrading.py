@@ -424,9 +424,7 @@ class StockTradingEnv(gym.Env):
 
         self.episode += 1
 
-        observation = np.asarray(
-            self.state, dtype=self.observation_space.dtype
-        )
+        observation = np.asarray(self.state, dtype=self.observation_space.dtype)
         return observation, {}
 
     def render(self, mode="human", close=False):
