@@ -185,9 +185,7 @@ class StockTradingEnvStopLoss(gym.Env):
             return v
 
     def return_terminal(self, reason="Last Date", reward=0):
-        state = np.asarray(
-            self.state_memory[-1], dtype=self.observation_space.dtype
-        )
+        state = np.asarray(self.state_memory[-1], dtype=self.observation_space.dtype)
         self.log_step(reason=reason, terminal_reward=reward)
         total_assets = self.account_information["total_assets"][-1]
         return_pct = (total_assets / self.initial_amount - 1) * 100
