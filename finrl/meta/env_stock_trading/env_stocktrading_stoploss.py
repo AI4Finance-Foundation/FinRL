@@ -136,6 +136,7 @@ class StockTradingEnvStopLoss(gym.Env):
         seed=None,
         options=None,
     ):
+        super().reset(seed=seed)
         self.seed(seed)
         self.sum_trades = 0
         self.actual_num_trades = 0

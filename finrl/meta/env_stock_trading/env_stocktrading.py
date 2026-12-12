@@ -390,6 +390,7 @@ class StockTradingEnv(gym.Env):
         seed=None,
         options=None,
     ):
+        super().reset(seed=seed)
         # initiate state
         self.day = 0
         self.data = self.df.loc[self.day, :]
@@ -423,7 +424,8 @@ class StockTradingEnv(gym.Env):
 
         self.episode += 1
 
-        return self.state, {}
+        observation = np.asarray(self.state, dtype=self.observation_space.dtype)
+        return observation, {}
 
     def render(self, mode="human", close=False):
         return self.state
