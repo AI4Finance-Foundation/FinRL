@@ -267,13 +267,12 @@ class PaperTradingAlpaca:
                     tmp_cash = 0
                 else:
                     tmp_cash = self.cash
-                buy_num_shares = min(
-                    tmp_cash // self.price[index], abs(int(action[index]))
-                )
-                if buy_num_shares != buy_num_shares:  # if buy_num_change = nan
-                    qty = 0  # set to 0 quantity
+                price = self.price[index]
+                if not np.isfinite(tmp_cash) or not np.isfinite(price) or price <= 0:
+                    qty = 0
                 else:
-                    qty = abs(int(buy_num_shares))
+                    buy_num_shares = min(tmp_cash // price, abs(int(action[index])))
+                    qty = abs(int(buy_num_shares)) if np.isfinite(buy_num_shares) else 0
                 respSO = []
                 submitted.append((qty, self.stockUniverse[index], "buy", respSO))
                 tSubmitOrder = threading.Thread(
