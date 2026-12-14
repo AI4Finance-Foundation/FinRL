@@ -303,6 +303,7 @@ class StockTradingEnv(gym.Env):
             # logger.record("environment/total_cost", self.cost)
             # logger.record("environment/total_trades", self.trades)
 
+            self.reward = 0.0
             return self.state, self.reward, self.terminal, False, {}
 
         else:
