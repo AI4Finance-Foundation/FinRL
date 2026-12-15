@@ -309,7 +309,9 @@ class PortfolioOptimizationEnv(gym.Env):
                 delta_weights = weights - last_weights
                 delta_assets = delta_weights[1:]  # disconsider
                 # calculate fees considering weights modification
-                fees = np.sum(np.abs(delta_assets * self._portfolio_value))
+                fees = self._comission_fee_pct * np.sum(
+                    np.abs(delta_assets * self._portfolio_value)
+                )
                 if fees > weights[0] * self._portfolio_value:
                     weights = last_weights
                     # maybe add negative reward
