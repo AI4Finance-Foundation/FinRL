@@ -26,7 +26,7 @@ class StockPortfolioEnv(gym.Env):
         initial_amount : int
             start money
         transaction_cost_pct: float
-            transaction cost percentage per trade
+            transaction cost rate, charged on the value bought and sold at each rebalance
         reward_scaling: float
             scaling factor for reward, good for training
         state_space: int
@@ -120,6 +120,7 @@ class StockPortfolioEnv(gym.Env):
         # memorize portfolio return each step
         self.portfolio_return_memory = [0]
         self.actions_memory = [[1 / self.stock_dim] * self.stock_dim]
+        self.drifted_weights = np.array(self.actions_memory[0])
         self.date_memory = [self.data.date.unique()[0]]
 
     def step(self, actions):
@@ -181,11 +182,17 @@ class StockPortfolioEnv(gym.Env):
             # print(self.state)
             # calcualte portfolio return
             # individual stocks' return * weight
-            portfolio_return = sum(
-                ((self.data.close.values / last_day_memory.close.values) - 1) * weights
+            price_relatives = self.data.close.values / last_day_memory.close.values
+            # Rebalancing from the weights the last move left to the new ones costs
+            # transaction_cost_pct on the value bought and on the value sold.
+            turnover = np.abs(weights - self.drifted_weights).sum()
+            value_after_cost = self.portfolio_value * (
+                1 - self.transaction_cost_pct * turnover
             )
-            # update portfolio value
-            new_portfolio_value = self.portfolio_value * (1 + portfolio_return)
+            gross_return = sum((price_relatives - 1) * weights)
+            new_portfolio_value = value_after_cost * (1 + gross_return)
+            portfolio_return = new_portfolio_value / self.portfolio_value - 1
+            self.drifted_weights = weights * price_relatives / (1 + gross_return)
             self.portfolio_value = new_portfolio_value
 
             # save into memory
@@ -222,6 +229,7 @@ class StockPortfolioEnv(gym.Env):
         self.terminal = False
         self.portfolio_return_memory = [0]
         self.actions_memory = [[1 / self.stock_dim] * self.stock_dim]
+        self.drifted_weights = np.array(self.actions_memory[0])
         self.date_memory = [self.data.date.unique()[0]]
         return self.state, {}
 
