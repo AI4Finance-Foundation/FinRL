@@ -41,7 +41,7 @@ class StockTradingEnvStopLoss(gym.Env):
         hmax (int): max number of share purchases allowed per asset
         discrete_actions (bool): option to choose whether perform dicretization on actions space or not
         shares_increment (int): multiples number of shares can be bought in each trade.
-        stoploss_penalty (float): Maximum loss we can tolerate. Valid value range is between 0 and 1. If x is specified, then agent will force sell all holdings for a particular asset if current price < x * avg_buy_price
+        stoploss_penalty (float): Maximum loss we can tolerate. Valid value range is between 0 and 1. If x is specified, then agent will force sell all holdings for a particular asset if current price < x * avg_buy_price. The stop-loss is only applied on a step whose starting cash is at least x * initial_amount; with less cash, the stop-loss sells nothing.
         profit_loss_ratio (int, float): Expected profit/loss ratio. Only applicable when stoploss_penalty < 1.
         turbulence_threshold (float): Maximum turbulence allowed in market for purchases to occur. If exceeded, positions are liquidated
         print_verbosity(int): When iterating (step), how often to print stats about state of env
