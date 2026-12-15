@@ -154,3 +154,9 @@ ticker list. It also exposes macro announcement, release-calendar, and forecast
 data through the FXMacroData processor so event features can be joined into an
 RL state frame. API keys can be passed in ``kwargs`` with ``api_key`` or supplied
 through the ``FXMACRODATA_API_KEY`` or ``FXMD_API_KEY`` environment variables.
+
+Polygon.io (Massive) can be used as a US stock data source by setting
+``data_source="polygon"``. Bars come from Polygon's aggregates endpoint through
+`WebRouter <https://github.com/Nimbleway/webrouter>`_, an optional dependency
+(``pip install "webrouter>=0.17"``, Python 3.11+). Pass your Polygon key in
+``kwargs`` with ``API_KEY`` or set the ``POLYGON_API_KEY`` environment variable.
