@@ -303,28 +303,26 @@ class StockTradingEnvCashpenalty(gym.Env):
         # print if it's time.
         if (self.current_step + 1) % self.print_verbosity == 0:
             self.log_step(reason="update")
+
+        is_last_date = self.date_index == len(self.dates) - 1
+        # The terminal reward uses the previously recorded balance.
+        terminal_reward = self.get_reward() if is_last_date else None
+
+        # Record the account at today's closing prices, including the last date.
+        begin_cash = self.cash_on_hand
+        assert min(self.holdings) >= 0
+        asset_value = np.dot(self.holdings, self.closings)
+        self.account_information["cash"].append(begin_cash)
+        self.account_information["asset_value"].append(asset_value)
+        self.account_information["total_assets"].append(begin_cash + asset_value)
+
+        reward = terminal_reward if is_last_date else self.get_reward()
+        self.account_information["reward"].append(reward)
+
         # if we're at the end
-        if self.date_index == len(self.dates) - 1:
-            # if we hit the end, set reward to total gains (or losses)
-            return self.return_terminal(reward=self.get_reward())
+        if is_last_date:
+            return self.return_terminal(reward=reward)
         else:
-            """
-            First, we need to compute values of holdings, save these, and log everything.
-            Then we can reward our model for its earnings.
-            """
-            # compute value of cash + assets
-            begin_cash = self.cash_on_hand
-            assert min(self.holdings) >= 0
-            asset_value = np.dot(self.holdings, self.closings)
-            # log the values of cash, assets, and total assets
-            self.account_information["cash"].append(begin_cash)
-            self.account_information["asset_value"].append(asset_value)
-            self.account_information["total_assets"].append(begin_cash + asset_value)
-
-            # compute reward once we've computed the value of things!
-            reward = self.get_reward()
-            self.account_information["reward"].append(reward)
-
             # Now, let's get down to business at hand.
             transactions = self.get_transactions(actions)
 
@@ -388,21 +386,21 @@ class StockTradingEnvCashpenalty(gym.Env):
         return e, obs
 
     def save_asset_memory(self):
-        if self.current_step == 0:
+        if not self.account_information["cash"]:
             return None
         else:
-            self.account_information["date"] = self.dates[
-                -len(self.account_information["cash"]) :
-            ]
+            end = self.starting_point + len(self.account_information["cash"])
+            self.account_information["date"] = self.dates[self.starting_point : end]
             return pd.DataFrame(self.account_information)
 
     def save_action_memory(self):
         if self.current_step == 0:
             return None
         else:
+            end = self.starting_point + len(self.actions_memory)
             return pd.DataFrame(
                 {
-                    "date": self.dates[-len(self.account_information["cash"]) :],
+                    "date": self.dates[self.starting_point : end],
                     "actions": self.actions_memory,
                     "transactions": self.transaction_memory,
                 }
