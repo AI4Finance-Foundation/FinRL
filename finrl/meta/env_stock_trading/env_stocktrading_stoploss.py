@@ -294,25 +294,23 @@ class StockTradingEnvStopLoss(gym.Env):
         # print if it's time.
         if (self.current_step + 1) % self.print_verbosity == 0:
             self.log_step(reason="update")
+
+        # Record the account at today's closing prices, including the last date.
+        begin_cash = self.state_memory[-1][0]
+        holdings = self.state_memory[-1][1 : len(self.assets) + 1]
+        assert min(holdings) >= 0
+        closings = np.array(self.get_date_vector(self.date_index, cols=["close"]))
+        asset_value = np.dot(holdings, closings)
+        reward = self.get_reward()
+        self.account_information["cash"].append(begin_cash)
+        self.account_information["asset_value"].append(asset_value)
+        self.account_information["total_assets"].append(begin_cash + asset_value)
+        self.account_information["reward"].append(reward)
+
         # if we're at the end
         if self.date_index == len(self.dates) - 1:
-            # if we hit the end, set reward to total gains (or losses)
-            return self.return_terminal(reward=self.get_reward())
+            return self.return_terminal(reward=reward)
         else:
-            # compute value of cash + assets
-            begin_cash = self.state_memory[-1][0]
-            holdings = self.state_memory[-1][1 : len(self.assets) + 1]
-            assert min(holdings) >= 0
-            closings = np.array(self.get_date_vector(self.date_index, cols=["close"]))
-            asset_value = np.dot(holdings, closings)
-            # reward is (cash + assets) - (cash_last_step + assets_last_step)
-            reward = self.get_reward()
-            # log the values of cash, assets, and total assets
-            self.account_information["cash"].append(begin_cash)
-            self.account_information["asset_value"].append(asset_value)
-            self.account_information["total_assets"].append(begin_cash + asset_value)
-            self.account_information["reward"].append(reward)
-
             # multiply action values by our scalar multiplier and save
             actions = actions * self.hmax
             self.actions_memory.append(
@@ -456,21 +454,21 @@ class StockTradingEnvStopLoss(gym.Env):
         return e, obs
 
     def save_asset_memory(self):
-        if self.current_step == 0:
+        if not self.account_information["cash"]:
             return None
         else:
-            self.account_information["date"] = self.dates[
-                -len(self.account_information["cash"]) :
-            ]
+            end = self.starting_point + len(self.account_information["cash"])
+            self.account_information["date"] = self.dates[self.starting_point : end]
             return pd.DataFrame(self.account_information)
 
     def save_action_memory(self):
         if self.current_step == 0:
             return None
         else:
+            end = self.starting_point + len(self.actions_memory)
             return pd.DataFrame(
                 {
-                    "date": self.dates[-len(self.account_information["cash"]) :],
+                    "date": self.dates[self.starting_point : end],
                     "actions": self.actions_memory,
                     "transactions": self.transaction_memory,
                 }
