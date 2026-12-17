@@ -411,7 +411,10 @@ class StockTradingEnvStopLoss(gym.Env):
             holdings_updated = holdings + actions
 
             # Update average buy price
-            buys = np.sign(buys)
+            # Derive buy flags from the final accepted actions, so a
+            # purchase rejected above (e.g. patient cash shortage) does
+            # not update n_buys / avg_buy_price.
+            buys = np.sign(np.clip(actions, 0, np.inf))
             self.n_buys += buys
             self.avg_buy_price += np.divide(
                 closings - self.avg_buy_price,
