@@ -133,6 +133,7 @@ class StockTradingEnvStopLoss(gym.Env):
         seed=None,
         options=None,
     ):
+        super().reset(seed=seed)
         if seed is not None or not hasattr(self, "_rng"):
             self.seed(seed)
         self.sum_trades = 0
@@ -158,10 +159,11 @@ class StockTradingEnvStopLoss(gym.Env):
             "total_assets": [],
             "reward": [],
         }
-        init_state = np.array(
+        init_state = np.asarray(
             [self.initial_amount]
             + [0] * len(self.assets)
-            + self.get_date_vector(self.date_index)
+            + self.get_date_vector(self.date_index),
+            dtype=self.observation_space.dtype,
         )
         self.state_memory.append(init_state)
         return init_state, {}
@@ -182,7 +184,7 @@ class StockTradingEnvStopLoss(gym.Env):
             return v
 
     def return_terminal(self, reason="Last Date", reward=0):
-        state = self.state_memory[-1]
+        state = np.asarray(self.state_memory[-1], dtype=self.observation_space.dtype)
         self.log_step(reason=reason, terminal_reward=reward)
         total_assets = self.account_information["total_assets"][-1]
         return_pct = (total_assets / self.initial_amount - 1) * 100
@@ -427,8 +429,9 @@ class StockTradingEnvStopLoss(gym.Env):
                 )[0]
 
             # Update State
-            state = (
-                [coh] + list(holdings_updated) + self.get_date_vector(self.date_index)
+            state = np.asarray(
+                [coh] + list(holdings_updated) + self.get_date_vector(self.date_index),
+                dtype=self.observation_space.dtype,
             )
             self.state_memory.append(state)
 

@@ -32,16 +32,22 @@ def test_random_start_uses_environment_seed_without_changing_global_rng(env_type
 
     env.reset(seed=123)
     first_start = env.starting_point
+    first_draw = env.np_random.random()
     env.reset(seed=123)
 
     assert env.starting_point == first_start
+    assert env.np_random.random() == first_draw
     assert random.getstate() == global_state
 
     env.seed(321)
     env.reset()
     next_start = env.starting_point
+    env.reset()
+    following_start = env.starting_point
     env.seed(321)
     env.reset()
 
     assert env.starting_point == next_start
+    env.reset()
+    assert env.starting_point == following_start
     assert random.getstate() == global_state

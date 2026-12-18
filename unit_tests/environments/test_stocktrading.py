@@ -52,12 +52,12 @@ def test_initial_holdings_contribute_to_state_and_reward(shares, shares_type):
 
     state, _ = env.reset()
     np.testing.assert_array_equal(state, expected_state)
-    assert state[holdings] == shares
+    np.testing.assert_array_equal(state[holdings], shares)
     initial_value = 1000 + sum((10 + i) * count for i, count in enumerate(shares))
     assert env.asset_memory == [initial_value]
 
     state, reward, _, _, _ = env.step(np.zeros(stock_dim))
-    assert state[holdings] == shares
+    np.testing.assert_array_equal(state[holdings], shares)
     assert reward == 2 * sum(shares)
     assert env.asset_memory == [initial_value, initial_value + reward]
 
@@ -113,3 +113,16 @@ def test_reset_restores_single_stock_initial_holdings_after_selling(shares_type)
     assert state[2] == 5
     np.testing.assert_array_equal(shares, [5])
     assert env.asset_memory == [1050]
+
+
+def test_reset_accepts_and_records_gymnasium_seed():
+    env = make_env([0])
+
+    result = env.reset(seed=123)
+
+    assert isinstance(result, tuple)
+    assert len(result) == 2
+    observation, info = result
+    assert isinstance(observation, np.ndarray)
+    assert info == {}
+    assert env.np_random is not None

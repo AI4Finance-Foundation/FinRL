@@ -7,6 +7,11 @@
 <div align="center">
 <img align="center" src=figs/logo_transparent_background.png width="55%"/>
 </div>
+<p align="center">
+  <a href="https://gitranks.com/repo/AI4Finance-Foundation/FinRL">
+    <img src="https://gitranks.com/badge/repo/AI4Finance-Foundation/FinRL/stars-card.svg" alt="FinRL GitHub Stars"/>
+  </a>
+</p>
 
 [![Downloads](https://static.pepy.tech/badge/finrl)](https://pepy.tech/project/finrl)
 [![Downloads](https://static.pepy.tech/badge/finrl/week)](https://pepy.tech/project/finrl)
@@ -20,6 +25,10 @@
 ![](https://img.shields.io/github/issues-pr-raw/AI4Finance-Foundation/finrl?label=Open+PRs)
 ![](https://img.shields.io/github/issues-pr-closed-raw/AI4Finance-Foundation/finrl?label=Closed+PRs)
 [![X](https://img.shields.io/badge/X-Share-black?logo=x)](https://twitter.com/intent/tweet?text=FinRL-Financial-Deep-Reinforcement-Learning%20&url=https://github.com/AI4Finance-Foundation/FinRL&hashtags=DRL,AI) [![LinkedIn](https://img.shields.io/badge/LinkedIn-Share-0A66C2?logo=linkedin&logoColor=white)](https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fgithub.com%2FAI4Finance-Foundation%2FFinRL)
+[![AI4Finance-Foundation/FinRL on GitRanks: repo rank #2,925 · top 0.1%](https://gitranks.com/badge/repo/AI4Finance-Foundation/FinRL/rank.svg?scheme=violet)](https://gitranks.com/repo/AI4Finance-Foundation/FinRL)
+[![AI4Finance-Foundation/FinRL on GitRanks: stars 17,234](https://gitranks.com/badge/repo/AI4Finance-Foundation/FinRL/stars.svg?scheme=violet)](https://gitranks.com/repo/AI4Finance-Foundation/FinRL)
+[![AI4Finance-Foundation/FinRL on GitRanks: starred by he-yufeng · +185 top devs](https://gitranks.com/badge/repo/AI4Finance-Foundation/FinRL/starred-by.svg?scheme=violet)](https://gitranks.com/repo/AI4Finance-Foundation/FinRL)
+[![AI4Finance-Foundation/FinRL on GitRanks: gitranks Supernova](https://gitranks.com/badge/repo/AI4Finance-Foundation/FinRL/tier.svg?scheme=violet)](https://gitranks.com/repo/AI4Finance-Foundation/FinRL)
 
 
 > [!IMPORTANT]

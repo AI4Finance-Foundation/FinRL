@@ -31,13 +31,16 @@ def test_dummy_vec_env_completes_episode(env_class):
     env = DummyVecEnv([lambda: env_class(df=data, random_start=False)])
     try:
         initial_obs = env.reset()
+        assert initial_obs.dtype == env.observation_space.dtype
         action = np.zeros((1, 1), dtype=np.float32)
         for _ in range(2):
-            _, _, done, _ = env.step(action)
+            obs, _, done, _ = env.step(action)
+            assert obs.dtype == env.observation_space.dtype
             assert not done[0]
 
         obs, _, done, info = env.step(action)
         assert done[0]
+        assert obs.dtype == env.observation_space.dtype
         assert info[0]["environment/completed_steps"] == 2
         np.testing.assert_array_equal(obs, initial_obs)
     finally:
