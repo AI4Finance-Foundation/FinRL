@@ -201,7 +201,9 @@ class StockTradingEnv(gym.Env):
                 self.cost += (
                     self.state[index + 1] * buy_num_shares * self.buy_cost_pct[index]
                 )
-                self.trades += 1
+                # A buy that cash could not fill is not a trade.
+                if buy_num_shares > 0:
+                    self.trades += 1
             else:
                 buy_num_shares = 0
 
