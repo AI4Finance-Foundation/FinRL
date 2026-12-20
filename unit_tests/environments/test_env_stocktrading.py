@@ -69,6 +69,34 @@ def test_trading_without_technical_indicators(prices):
     assert shares(state) == [30, 20]
 
 
+def test_unaffordable_buy_is_not_a_trade():
+    # The price alone fits the budget, but one share plus fees does not.
+    env = make_env(np.array([[10_000.0, 50.0]] * 2))
+    env.reset()
+    state, reward, *_ = env.step(np.array([0.01, 0.0]))
+
+    assert shares(state) == [0, 0]
+    assert state[0] == 10_000
+    assert reward == env.cost == 0
+    np.testing.assert_array_equal(env.actions_memory[-1], [0, 0])
+    assert env.trades == 0
+
+
+def test_partial_fill_exhausting_cash_counts_only_once():
+    env = make_env(np.array([[200.0, 50.0]] * 3), cost=0.0)
+    env.reset()
+    # The larger buy is processed first and leaves no cash for the second.
+    state, *_ = env.step(np.array([1.0, 0.5]))
+
+    assert shares(state) == [50, 0]
+    assert state[0] == 0
+    np.testing.assert_array_equal(env.actions_memory[-1], [50, 0])
+    assert env.trades == 1
+
+    env.step(np.array([-0.1, 0.0]))
+    assert env.trades == 2
+
+
 def test_missing_price_is_not_traded(prices):
     # A price of 0 marks missing data: no shares are bought for free and
     # held shares are not sold for nothing.
@@ -90,7 +118,7 @@ def test_inactive_constituents_cannot_be_bought(prices):
     env = make_env(prices, members=members)
     initial_state, _ = env.reset()
 
-    assert initial_state[1 : 1 + len(prices[0])] == [50.0, 0.0]
+    np.testing.assert_array_equal(initial_state[1 : 1 + len(prices[0])], [50.0, 0.0])
 
     state, *_ = env.step(np.array([0.5, 0.5]))
 

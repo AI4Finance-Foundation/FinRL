@@ -26,7 +26,8 @@ class StockTradingEnv(gym.Env):
         initial_amount (int): Amount of cash initially available
         buy_cost_pct (float, array): Cost for buying shares, each index corresponds to each asset
         sell_cost_pct (float, array): Cost for selling shares, each index corresponds to each asset
-        turbulence_threshold (float): Maximum turbulence allowed in market for purchases to occur. If exceeded, positions are liquidated
+        turbulence_threshold (float): At or above this threshold, block purchases
+            and liquidate positions.
         print_verbosity(int): When iterating (step), how often to print stats about state of env
     """
 
@@ -182,13 +183,14 @@ class StockTradingEnv(gym.Env):
         def _do_buy():
             if self.state[index + 1] > 0:
                 # Buy only if the price is > 0 (no missing data in this particular date)
+                # Include fees when checking whether another share is affordable.
                 available_amount = self.state[0] // (
                     self.state[index + 1] * (1 + self.buy_cost_pct[index])
-                )  # when buying stocks, we should consider the cost of trading when calculating available_amount, or we may be have cash<0
-                # print('available_amount:{}'.format(available_amount))
-
-                # update balance
+                )
                 buy_num_shares = min(available_amount, action)
+                if buy_num_shares <= 0:
+                    return 0
+
                 buy_amount = (
                     self.state[index + 1]
                     * buy_num_shares
