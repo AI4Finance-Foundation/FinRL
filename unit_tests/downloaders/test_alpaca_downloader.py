@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 import pandas_market_calendars as tc
 import pytest
+from alpaca.common.enums import Sort
 
 from finrl.meta.data_processors.processor_alpaca import AlpacaProcessor
 
@@ -116,6 +117,34 @@ def test_fetch_latest_data_aligns_staggered_bars():
     np.testing.assert_allclose(prices, [11.0, 20.0])
     np.testing.assert_allclose(indicators, [10.5, 20.0])
     np.testing.assert_allclose(volatility, [30.0])
+
+
+def test_fetch_latest_data_uses_the_newest_bars():
+    """Alpaca returns the oldest bars first unless the request asks otherwise."""
+    minutes = pd.date_range("2024-07-03 13:30", periods=5, freq="min", tz="UTC")
+    closes = pd.Series([1.0, 2.0, 3.0, 4.0, 5.0], index=minutes)
+
+    def get_stock_bars(request):
+        symbol = request.symbol_or_symbols
+        if isinstance(symbol, list):
+            symbol = symbol[0]
+        ordered = closes.sort_index(ascending=request.sort != Sort.DESC)
+        returned = ordered.iloc[: request.limit]
+        index = pd.MultiIndex.from_product(
+            [[symbol], returned.index], names=["symbol", "timestamp"]
+        )
+        columns = ["open", "high", "low", "close", "volume"]
+        bars = pd.DataFrame({name: returned.to_numpy() for name in columns}, index)
+        return SimpleNamespace(df=bars)
+
+    processor = AlpacaProcessor(client=SimpleNamespace(get_stock_bars=get_stock_bars))
+    prices, indicators, volatility = processor.fetch_latest_data(
+        ["AAA"], "1Min", ["close_2_sma"], limit=3
+    )
+
+    np.testing.assert_allclose(prices, [5.0])
+    np.testing.assert_allclose(indicators, [4.5])
+    np.testing.assert_allclose(volatility, [5.0])
 
 
 @pytest.fixture(scope="session")
