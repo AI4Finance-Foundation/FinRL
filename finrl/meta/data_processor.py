@@ -31,6 +31,15 @@ class DataProcessor:
         elif data_source == "yahoofinance":
             self.processor = YahooFinance()
 
+        elif data_source == "sosovalue":
+            from finrl.meta.data_processors.processor_sosovalue import (
+                SoSoValueProcessor,
+            )
+
+            self.processor = SoSoValueProcessor(
+                api_key=kwargs.get("API_KEY") or kwargs.get("api_key")
+            )
+
         elif data_source == "fxmacrodata":
             self.processor = FXMacroData(
                 api_key=kwargs.get("API_KEY") or kwargs.get("api_key"),

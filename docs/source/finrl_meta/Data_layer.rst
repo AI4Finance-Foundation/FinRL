@@ -19,6 +19,36 @@ We connect data APIs of different platforms and unify them using a FinRL-Meta da
     :width: 80%
     :align: center
 
+SoSoValue daily bars
+~~~~~~~~~~~~~~~~~~~~
+
+For US stocks and ETFs, set ``SOSO_API_KEY`` in your environment and pass it to
+``DataProcessor``. Access and historical coverage depend on your API plan.
+
+.. code-block:: python
+
+    import os
+
+    from finrl.meta.data_processor import DataProcessor
+
+    dp = DataProcessor("sosovalue", API_KEY=os.environ["SOSO_API_KEY"])
+    bars = dp.download_data(["AAPL", "MSFT"], "2025-01-02", "2025-03-31", "1d")
+    data = dp.clean_data(bars)
+    data = dp.add_technical_indicator(data, ["close_20_sma"])
+    prices, features, risk = dp.df_to_array(data, if_vix=False)
+
+Both dates are inclusive. The processor uses the exchange's ``trade_date``,
+skips provisional bars and requests back-adjusted prices for splits only.
+Cash dividend gaps remain in the series. Bare symbols resolve to US instruments,
+and ``tic`` retains the input symbol. See the
+`daily candles reference <https://sosovalue.com/developer/docs/reference/v3-candles>`_
+for the adjustment conventions.
+
+``clean_data`` keeps sessions shared by all tickers. With ``if_vix=False``,
+the risk array uses FinRL turbulence, which starts with 252 zero values for
+the warm-up period. To use VIXY instead, call ``dp.add_vix(data)`` and pass
+its result to ``df_to_array`` with ``if_vix=True``.
+
 Data Cleaning
 --------------
 
