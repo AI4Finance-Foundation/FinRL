@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import datetime
+import warnings
 
 import numpy as np
 import pandas as pd
@@ -293,7 +294,10 @@ class FeatureEngineer:
         return df
 
     def calculate_turbulence(self, data):
-        """calculate turbulence index based on dow 30"""
+        """Calculate turbulence, using zeros during the first 252 trading dates.
+
+        Shorter histories contain only warm-up values, not risk estimates.
+        """
         # can add other market assets
         df = data.copy()
         df_price_pivot = df.pivot(index="date", columns="tic", values="close")
@@ -303,8 +307,13 @@ class FeatureEngineer:
         unique_date = df.date.unique()
         # start after a year
         start = 252
-        turbulence_index = [0] * start
-        # turbulence_index = [0]
+        if len(unique_date) < start:
+            warnings.warn(
+                f"Fewer than {start} trading dates available. "
+                "Turbulence contains only warm-up zeros.",
+                stacklevel=2,
+            )
+        turbulence_index = [0] * min(start, len(unique_date))
         count = 0
         for i in range(start, len(unique_date)):
             current_price = df_price_pivot[df_price_pivot.index == unique_date[i]]
