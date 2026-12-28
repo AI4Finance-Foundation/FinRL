@@ -90,7 +90,7 @@ def test_inactive_constituents_cannot_be_bought(prices):
     env = make_env(prices, members=members)
     initial_state, _ = env.reset()
 
-    assert initial_state[1 : 1 + len(prices[0])] == [50.0, 0.0]
+    np.testing.assert_array_equal(initial_state[1 : 1 + len(prices[0])], [50.0, 0.0])
 
     state, *_ = env.step(np.array([0.5, 0.5]))
 
@@ -121,3 +121,27 @@ def test_removed_constituent_is_liquidated_at_removal_close(prices):
     assert shares(state) == [50, 0]
     assert state[0] > 10_000 - (50 * 50 + 50 * 20) * 1.001
     assert state[-2:] == [1.0, 0.0]
+
+
+@pytest.mark.parametrize("dtype", [bool, int])
+def test_single_stock_membership_masks_observations_and_trades(prices, dtype):
+    prices = prices[:, :1]
+    members = np.array([[0], [1], [1], [0]], dtype=dtype)
+    env = make_env(prices, {"macd": np.full_like(prices, 7.0)}, members=members)
+
+    state, _ = env.reset()
+    assert env.observation_space.contains(state)
+    np.testing.assert_array_equal(state, [10_000, 0, 0, 0, 0])
+
+    # Ignore the buy before entry, then allow it at the first active close.
+    state, *_ = env.step(np.array([0.1]))
+    np.testing.assert_array_equal(state, [10_000, 51, 0, 7, 1])
+    state, *_ = env.step(np.array([0.1]))
+    assert shares(state, n_stocks=1) == [10]
+
+    # Liquidate at the actual removal close even though the observation hides it.
+    state, *_ = env.step(np.array([0.0]))
+    expected_cash = 10_000 - 10 * 51 * 1.001 + 10 * 53 * 0.999
+    assert state[0] == pytest.approx(expected_cash)
+    np.testing.assert_array_equal(state[1:], [0, 0, 0, 0])
+    assert env.trades == 2

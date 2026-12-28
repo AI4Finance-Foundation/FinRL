@@ -310,16 +310,13 @@ class StockTradingEnv(gym.Env):
             actions = actions.astype(
                 int
             )  # convert into integer because we can't by fraction of shares
-            if self.member_col is not None:
-                # A stable union of historical constituents keeps the policy's
-                # action dimension fixed; only current members can be traded.
-                active = self.data[self.member_col].to_numpy(dtype=bool)
-                actions[~active] = 0
             if self.turbulence_threshold is not None:
                 if self.turbulence >= self.turbulence_threshold:
                     actions = np.array([-self.hmax] * self.stock_dim)
-            if self.member_col is not None:
-                actions[~self.data[self.member_col].to_numpy(dtype=bool)] = 0
+            # Only current constituents can trade, including during forced sales.
+            active = self._active_mask()
+            if active is not None:
+                actions[~active] = 0
             begin_total_asset = self.state[0] + sum(
                 np.array(self.state[1 : (self.stock_dim + 1)])
                 * np.array(self.state[(self.stock_dim + 1) : (self.stock_dim * 2 + 1)])
@@ -352,14 +349,15 @@ class StockTradingEnv(gym.Env):
                 elif len(self.df.tic.unique()) > 1:
                     self.turbulence = self.data[self.risk_indicator_col].values[0]
             self.state = self._update_state()
-            if self.member_col is not None:
+            active = self._active_mask()
+            if active is not None:
                 # Liquidate names removed from the index at the first close
                 # where they are no longer constituents.
-                inactive = ~self.data[self.member_col].to_numpy(dtype=bool)
+                prices = np.atleast_1d(self.data.close)
                 holdings_start = self.stock_dim + 1
-                for index in np.flatnonzero(inactive):
+                for index in np.flatnonzero(~active):
                     held_shares = self.state[holdings_start + index]
-                    price = self.data.close.values[index]
+                    price = prices[index]
                     if held_shares > 0 and price > 0:
                         self.state[0] += (
                             price * held_shares * (1 - self.sell_cost_pct[index])
@@ -432,98 +430,41 @@ class StockTradingEnv(gym.Env):
 
     def _initiate_state(self):
         if self.initial:
-            # For Initial State
-            if len(self.df.tic.unique()) > 1:
-                # for multiple stock
-                state = (
-                    [self.initial_amount]
-                    + self._stock_values("close")
-                    + list(self.num_stock_shares)
-                    + sum(
-                        (self._stock_values(tech) for tech in self.tech_indicator_list),
-                        [],
-                    )
-                    + self._membership_state()
-                )  # append initial stocks_share to initial state, instead of all zero
-            else:
-                # for single stock
-                state = (
-                    [self.initial_amount]
-                    + [self.data.close]
-                    + list(self.num_stock_shares)
-                    + sum(([self.data[tech]] for tech in self.tech_indicator_list), [])
-                )
-        else:
-            # Using Previous State
-            if len(self.df.tic.unique()) > 1:
-                # for multiple stock
-                state = (
-                    [self.previous_state[0]]
-                    + self._stock_values("close")
-                    + list(
-                        self.previous_state[
-                            (self.stock_dim + 1) : (self.stock_dim * 2 + 1)
-                        ]
-                    )
-                    + sum(
-                        (self._stock_values(tech) for tech in self.tech_indicator_list),
-                        [],
-                    )
-                    + self._membership_state()
-                )
-            else:
-                # for single stock
-                state = (
-                    [self.previous_state[0]]
-                    + [self.data.close]
-                    + list(
-                        self.previous_state[
-                            (self.stock_dim + 1) : (self.stock_dim * 2 + 1)
-                        ]
-                    )
-                    + sum(([self.data[tech]] for tech in self.tech_indicator_list), [])
-                )
-        return state
+            return self._build_state(self.initial_amount, self.num_stock_shares)
+        return self._build_state(
+            self.previous_state[0],
+            self.previous_state[self.stock_dim + 1 : 2 * self.stock_dim + 1],
+        )
 
     def _update_state(self):
-        if len(self.df.tic.unique()) > 1:
-            # for multiple stock
-            state = (
-                [self.state[0]]
-                + self._stock_values("close")
-                + list(self.state[(self.stock_dim + 1) : (self.stock_dim * 2 + 1)])
-                + sum(
-                    (self._stock_values(tech) for tech in self.tech_indicator_list),
-                    [],
-                )
-                + self._membership_state()
-            )
+        return self._build_state(
+            self.state[0], self.state[self.stock_dim + 1 : 2 * self.stock_dim + 1]
+        )
 
-        else:
-            # for single stock
-            state = (
-                [self.state[0]]
-                + [self.data.close]
-                + list(self.state[(self.stock_dim + 1) : (self.stock_dim * 2 + 1)])
-                + sum(([self.data[tech]] for tech in self.tech_indicator_list), [])
-                + self._membership_state()
-            )
-
-        return state
-
-    def _membership_state(self):
-        """Return the per-asset membership mask as an observation feature."""
+    def _active_mask(self):
+        """Return one membership flag per ticker, even for a single-row date."""
         if self.member_col is None:
-            return []
-        return self.data[self.member_col].astype(float).tolist()
+            return None
+        return np.asarray(self.data[self.member_col], dtype=bool).reshape(-1)
 
-    def _stock_values(self, column):
-        """Return asset observations, hiding values outside the active universe."""
-        values = self.data[column].values.copy()
-        if self.member_col is not None:
-            active = self.data[self.member_col].to_numpy(dtype=bool)
-            values[~active] = 0
-        return values.tolist()
+    def _build_state(self, cash, holdings):
+        """Use the same observation layout at reset and after each step."""
+        active = self._active_mask()
+
+        def stock_values(column):
+            # A date lookup returns a scalar per column for a single ticker.
+            values = np.atleast_1d(self.data[column])
+            if active is not None:
+                values = values.copy()
+                values[~active] = 0
+            return values.tolist()
+
+        state = [cash] + stock_values("close") + list(holdings)
+        for tech in self.tech_indicator_list:
+            state.extend(stock_values(tech))
+        if active is not None:
+            state.extend(active.astype(float).tolist())
+        return state
 
     def _get_date(self):
         if len(self.df.tic.unique()) > 1:
