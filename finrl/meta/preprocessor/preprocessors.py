@@ -55,7 +55,8 @@ class GroupByScaler(BaseEstimator, TransformerMixin):
         Args:
             by: Name of column that will be used to group.
             scaler: Scikit-learn scaler class to be used.
-            columns: List of columns that will be scaled.
+            columns: Columns to scale. Defaults to numeric features excluding
+                the grouping column.
             scaler_kwargs: Keyword arguments for chosen scaler.
         """
         self.scalers = {}  # dictionary with scalers
@@ -74,9 +75,14 @@ class GroupByScaler(BaseEstimator, TransformerMixin):
         Returns:
             Fitted GroupBy scaler.
         """
-        # if columns aren't specified, considered all numeric columns
         if self.columns is None:
-            self.columns = X.select_dtypes(exclude=["object"]).columns
+            numeric = X.select_dtypes(include="number", exclude="timedelta")
+            columns = numeric.columns.drop(self.by, errors="ignore")
+            if columns.empty:
+                raise ValueError(
+                    f"No numeric features to scale after excluding group key {self.by!r}"
+                )
+            self.columns = columns
         # fit one scaler for each group
         for value in X[self.by].unique():
             X_group = X.loc[X[self.by] == value, self.columns]
