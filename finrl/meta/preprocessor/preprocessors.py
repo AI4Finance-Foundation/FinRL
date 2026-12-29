@@ -191,12 +191,16 @@ class FeatureEngineer:
     def clean_data(self, data, keep_incomplete_tickers=False):
         """
         clean the raw data
+        If date is absent, use datetime as the date key without truncating it.
         deal with missing values
         reasons: stocks could be delisted, not incorporated at the time step
         :param data: (df) pandas dataframe
         :return: (df) pandas dataframe
         """
         df = data.copy()
+        if "date" not in df.columns and "datetime" in df.columns:
+            # Keep intraday bars distinct throughout feature engineering.
+            df = df.rename(columns={"datetime": "date"})
         df = df.sort_values(["date", "tic"], ignore_index=True)
         df.index = df.date.factorize()[0]
         merged_closes = df.pivot_table(index="date", columns="tic", values="close")
