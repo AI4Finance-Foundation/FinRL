@@ -625,8 +625,10 @@ class PortfolioOptimizationEnv(gym.Env):
             elif normalize.startswith("by_"):
                 normalizer_column = normalize[3:]
                 print(f"Normalizing {self._features} by {normalizer_column}")
-                for column in self._features:
-                    self._df[column] = self._df[column] / self._df[normalizer_column]
+                # The denominator can itself be one of the features.
+                self._df[self._features] = self._df[self._features].div(
+                    self._df[normalizer_column], axis=0
+                )
         elif callable(normalize):
             print("Applying custom normalization function...")
             self._df = normalize(self._df)
