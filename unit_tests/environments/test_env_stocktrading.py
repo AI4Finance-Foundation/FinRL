@@ -60,6 +60,17 @@ def test_indicator_equal_to_one_does_not_block_trading(prices):
     assert shares(state) == [50, 30]
 
 
+def test_unfilled_buy_is_not_counted_as_trade(prices):
+    env = make_env(prices)
+    env.reset()
+    env.state[0] = 30.0  # enough for one share of S1, none of S0
+
+    state, *_ = env.step(np.array([0.5, 0.5]))
+
+    assert shares(state) == [0, 1]
+    assert env.trades == 1
+
+
 def test_trading_without_technical_indicators(prices):
     env = make_env(prices)
     env.reset()
