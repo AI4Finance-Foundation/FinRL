@@ -89,7 +89,7 @@ class StockTradingEnv(gym.Env):
         }
         # A single-ticker frame has one row per day, where loc() returns a Series; keep
         # that path on loc() so the row object type does not change.
-        if len(self._day_slices) != self._num_days or self._num_tics == 1:
+        if len(starts) != self._num_days or self._num_tics == 1:
             self._day_slices = None
         self.data = self._row(self.day)
         self.terminal = False
