@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import math
+
 import gymnasium as gym
 import numpy as np
 from gymnasium import spaces
@@ -119,10 +121,13 @@ class CryptoEnv(gym.Env):
         pass
 
     def _generate_action_normalizer(self):
+        # normalize action to adjust for large price differences in cryptocurrencies:
+        # an action of 1 stands for 10,000 to 100,000 in cash at the first price
         action_norm_vector = []
-        price_0 = self.price_array[0]
-        for price in price_0:
-            x = len(str(price)) - 7
-            action_norm_vector.append(1 / ((10) ** x))
+        for prices in self.price_array.T:
+            valid = prices[prices > 0]  # a price of 0 is missing data
+            # the order of magnitude of the first price
+            x = math.floor(np.log10(valid[0])) if len(valid) > 0 else 0
+            action_norm_vector.append(10.0 ** (4 - x))
 
         self.action_norm_vector = np.asarray(action_norm_vector)
