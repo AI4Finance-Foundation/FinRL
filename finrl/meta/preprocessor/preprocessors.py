@@ -277,8 +277,12 @@ class FeatureEngineer:
         :return: (df) pandas dataframe
         """
         df = data.copy()
+        # yfinance excludes the end date, so ask for one day more to keep the last day
+        vix_end = pd.Timestamp(df.date.max()) + pd.Timedelta(days=1)
         df_vix = YahooDownloader(
-            start_date=df.date.min(), end_date=df.date.max(), ticker_list=["^VIX"]
+            start_date=df.date.min(),
+            end_date=vix_end.strftime("%Y-%m-%d"),
+            ticker_list=["^VIX"],
         ).fetch_data()
         vix = df_vix[["date", "close"]]
         vix.columns = ["date", "vix"]
