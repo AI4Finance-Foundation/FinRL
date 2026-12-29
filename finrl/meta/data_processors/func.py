@@ -87,7 +87,7 @@ def calc_dates(
 # init_trade_dates: the trade_dates, but not separated to subsets
 # num_days_if_rolling: the num of days in a subset if trade_dates splits.
 # return: train_starts, train_ends, trade_starts, trade_ends, which has the same length num_subsets_if_rolling
-# start is include, end is not include. The max of endIndex is len(dates) - 1.
+# Windows include the start date and exclude the end date.
 def calc_train_trade_starts_ends_if_rolling(
     init_train_dates: list[str], init_trade_dates: list[str], rolling_window_length: int
 ) -> tuple[list[str], list[str], list[str], list[str]]:
@@ -106,8 +106,15 @@ def calc_train_trade_starts_ends_if_rolling(
         trade_start_index = train_window_length + i * trade_window_length
         trade_start = dates[trade_start_index]
         trade_starts.append(trade_start)
-        trade_end_index = min(trade_start_index + trade_window_length, len(dates) - 1)
-        trade_end = dates[trade_end_index]
+        trade_end_index = trade_start_index + trade_window_length
+        if trade_end_index < len(dates):
+            trade_end = dates[trade_end_index]
+        else:
+            # There is no next observation to use as the exclusive upper bound.
+            last = dates[-1]
+            trade_end = pd.to_datetime(last) + pd.DateOffset(days=1)
+            if isinstance(last, str):
+                trade_end = date2str(trade_end)
         trade_ends.append(trade_end)
         train_start = dates[trade_start_index - train_window_length]
         train_starts.append(train_start)
@@ -134,10 +141,13 @@ def calc_train_trade_data(
     train_end = train_ends[i]
     trade_start = trade_starts[i]
     trade_end = trade_ends[i]
-    train_data = init_train_data.loc[
-        (init_train_data[date_col] >= train_start)
-        & (init_train_data[date_col] < train_end)
-    ]
+    # Later windows include prior observations from the evaluation period.
+    train_data = pd.concat(
+        [
+            frame.loc[(frame[date_col] >= train_start) & (frame[date_col] < train_end)]
+            for frame in (init_train_data, init_trade_data)
+        ]
+    )
     train_data.index = train_data[date_col].factorize()[0]
     trade_data = init_trade_data.loc[
         (init_trade_data[date_col] >= trade_start)
