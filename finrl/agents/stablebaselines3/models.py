@@ -181,14 +181,21 @@ class DRLAgent:
     def DRL_prediction(model, environment, deterministic=True):
         """make a prediction and get results"""
         test_env, test_obs = environment.get_sb_env()
+        max_steps = len(environment.df.index.unique()) - 1
+        if max_steps == 0:
+            # No transition is possible. Read the initial state before SB3 auto-resets.
+            return (
+                test_env.env_method(method_name="save_asset_memory")[0],
+                test_env.env_method(method_name="save_action_memory")[0],
+            )
+
         account_memory = None  # This help avoid unnecessary list creation
         actions_memory = None  # optimize memory consumption
         # state_memory=[] #add memory pool to store states
 
         test_env.reset()
-        max_steps = len(environment.df.index.unique()) - 1
 
-        for i in range(len(environment.df.index.unique())):
+        for i in range(max_steps + 1):
             action, _states = model.predict(test_obs, deterministic=deterministic)
             # account_memory = test_env.env_method(method_name="save_asset_memory")
             # actions_memory = test_env.env_method(method_name="save_action_memory")
