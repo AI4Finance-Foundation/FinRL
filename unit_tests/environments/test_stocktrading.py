@@ -126,3 +126,19 @@ def test_reset_accepts_and_records_gymnasium_seed():
     assert isinstance(observation, np.ndarray)
     assert info == {}
     assert env.np_random is not None
+
+
+@pytest.mark.parametrize("shares", [[5], [5, 3]])
+def test_terminal_step_does_not_repeat_last_price_change(shares):
+    env = make_env(shares)
+    env.reset()
+    hold = np.zeros(len(shares))
+
+    _, reward, terminated, _, _ = env.step(hold)
+    assert not terminated
+    assert reward == 2 * sum(shares)
+
+    _, terminal_reward, terminated, truncated, _ = env.step(hold)
+    assert terminated and not truncated
+    assert terminal_reward == 0
+    assert reward + terminal_reward == env.asset_memory[-1] - env.asset_memory[0]
