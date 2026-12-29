@@ -248,13 +248,16 @@ class YahooFinanceProcessor:
         # Download and save the data in a pandas DataFrame
         start_date = pd.Timestamp(start_date)
         end_date = pd.Timestamp(end_date)
-        delta = timedelta(days=1)
+        # Yahoo excludes the end date. Keep short windows for intraday bars.
+        delta = (
+            end_date + pd.DateOffset(days=1) - start_date
+            if time_interval == "1d"
+            else timedelta(days=1)
+        )
         data_df = pd.DataFrame()
         for tic in ticker_list:
             current_tic_start_date = start_date
-            while (
-                current_tic_start_date <= end_date
-            ):  # downloading daily to workaround yfinance only allowing  max 7 calendar (not trading) days of 1 min data per single download
+            while current_tic_start_date <= end_date:
                 temp_df = yf.download(
                     tic,
                     start=current_tic_start_date,
