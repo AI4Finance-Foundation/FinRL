@@ -268,9 +268,12 @@ def plot_return(
     num_days_xticks: int = 20,
     xrotation: int = 0,
 ):
+    # Work on a private positional index when rebasing a slice of a larger result.
+    result = result.reset_index(drop=True)
     if select_start_date is None:
-        select_start_date: str = result[column_as_x].iloc[0]
-        select_end_date: str = result[column_as_x].iloc[-1]
+        select_start_date = result[column_as_x].iloc[0]
+    if select_end_date is None:
+        select_end_date = result[column_as_x].iloc[-1]
     # calc returns if if_need_calc_return is True, so that result stores returns
     select_start_date_index = result[column_as_x].tolist().index(select_start_date)
     columns = result.columns
@@ -307,7 +310,7 @@ def plot_return(
             # result = result.append(tmp_result.iloc[i])
             if if_first_row:
                 columns = tmp_result.iloc[i].index.tolist()
-                result = pd.DataFrame(columns=columns)
+                result = tmp_result.iloc[:0]
                 # result = pd.concat([result, tmp_result.iloc[i]], axis=1)
                 # result = pd.DataFrame(tmp_result.iloc[i])
                 # result.columns = tmp_result.iloc[i].index.tolist()
