@@ -248,12 +248,15 @@ class YahooFinanceProcessor:
         # Download and save the data in a pandas DataFrame
         start_date = pd.Timestamp(start_date)
         end_date = pd.Timestamp(end_date)
-        # Yahoo excludes the end date. Keep short windows for intraday bars.
-        delta = (
-            end_date + pd.DateOffset(days=1) - start_date
-            if time_interval == "1d"
-            else timedelta(days=1)
-        )
+        delta = timedelta(days=1)
+        if time_interval == "1d":
+            # Yahoo excludes the end. Use the first valid instant of the next
+            # calendar day, even when clocks change at midnight.
+            next_day = end_date.tz_localize(None).normalize() + timedelta(days=1)
+            next_day = next_day.tz_localize(
+                end_date.tz, nonexistent="shift_forward", ambiguous=True
+            )
+            delta = next_day - start_date
         data_df = pd.DataFrame()
         for tic in ticker_list:
             current_tic_start_date = start_date

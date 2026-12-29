@@ -4,6 +4,7 @@ from unittest.mock import patch
 
 import pandas as pd
 import pytest
+import pytz
 
 from finrl.meta.data_processors.processor_yahoofinance import YahooFinanceProcessor
 
@@ -55,3 +56,38 @@ def test_minute_download_keeps_one_day_requests():
     for call in download.call_args_list:
         assert call.kwargs["interval"] == "1m"
         assert call.kwargs["end"] - call.kwargs["start"] == pd.Timedelta(days=1)
+
+
+def test_daily_end_with_a_time_does_not_include_the_next_session():
+    with patch("yfinance.download", side_effect=_download) as download:
+        result = YahooFinanceProcessor().download_data(
+            ["A"], "2025-03-07", "2025-03-10 15:30", "1d"
+        )
+
+    download.assert_called_once()
+    assert download.call_args.kwargs["end"] == pd.Timestamp("2025-03-11")
+    assert result["timestamp"].tolist() == [
+        pd.Timestamp("2025-03-07"),
+        pd.Timestamp("2025-03-10"),
+    ]
+
+
+@pytest.mark.parametrize(
+    "last_day, exclusive_end",
+    [
+        ("2025-03-08", "2025-03-09 01:00-04:00"),
+        ("2025-11-01", "2025-11-02 00:00-04:00"),
+    ],
+)
+def test_daily_range_ends_at_first_valid_time_after_a_midnight_dst_change(
+    last_day, exclusive_end
+):
+    # In Havana, midnight is skipped in March and occurs twice in November.
+    end = pd.Timestamp(last_day, tz=pytz.timezone("America/Havana"))
+    start = end - pd.Timedelta(days=1)
+    friday = _download("A", start, end, "1d")
+    with patch("yfinance.download", return_value=friday) as download:
+        YahooFinanceProcessor().download_data(["A"], start, end, "1d")
+
+    download.assert_called_once()
+    assert download.call_args.kwargs["end"] == pd.Timestamp(exclusive_end)
