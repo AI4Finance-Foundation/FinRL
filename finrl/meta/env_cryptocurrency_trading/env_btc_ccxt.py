@@ -104,10 +104,14 @@ class BitcoinEnv(gym.Env):
             )
             self.account += adj * stock_action * (1 - self.transaction_fee_percent)
             self.stocks -= stock_action
-        elif stock_action > 0:
-            max_amount = self.account / adj
-            stock_action = min(stock_action, max_amount)
-            self.account -= adj * stock_action * (1 + self.transaction_fee_percent)
+        elif stock_action > 0 and self.account > 0 and adj > 0:
+            # Size a partial fill from the cash available for both BTC and fees.
+            unit_cost = float(adj) * (1 + self.transaction_fee_percent)
+            cost = float(stock_action) * unit_cost
+            if cost > self.account:
+                cost = self.account
+                stock_action = cost / unit_cost
+            self.account -= cost
             self.stocks += stock_action
 
         """update day"""
