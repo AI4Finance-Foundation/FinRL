@@ -509,10 +509,14 @@ class PortfolioOptimizationEnv(gym.Env):
             tics_in_portfolio: List of ticker symbols to be considered as part of the
                 portfolio. If "all", all tickers of input data are considered.
         """
-        self._validate_panel()
-        # order time dataframe by tic and time
+        keys = self._validate_panel()
         if order:
-            self._df = self._df.sort_values(by=[self._tic_column, self._time_column])
+            # Sort by parsed timestamps before computing returns. Custom
+            # normalizers still receive the original column values.
+            self._df = self._df.sort_values(
+                by=[self._tic_column, self._time_column],
+                key=lambda column: keys[column.name],
+            )
         # defining price variation after ordering dataframe
         self._df_price_variation = self._temporal_variation_df()
         # select only stocks in portfolio
@@ -524,8 +528,8 @@ class PortfolioOptimizationEnv(gym.Env):
         if normalize:
             self._normalize_dataframe(normalize)
         # transform str to datetime
-        self._df[self._time_column] = pd.to_datetime(self._df[self._time_column])
-        self._df_price_variation[self._time_column] = pd.to_datetime(
+        self._df[self._time_column] = self._parse_times(self._df[self._time_column])
+        self._df_price_variation[self._time_column] = self._parse_times(
             self._df_price_variation[self._time_column]
         )
         # transform numeric variables to float32 (compatibility with pytorch)
@@ -534,10 +538,15 @@ class PortfolioOptimizationEnv(gym.Env):
             self._features
         ].astype("float32")
 
+    def _parse_times(self, values):
+        # Preserve date inference for the default, including intraday timestamps.
+        time_format = None if self._time_format == "%Y-%m-%d" else self._time_format
+        return pd.to_datetime(values, format=time_format)
+
     def _validate_panel(self):
-        """Check the rectangular input required by the observation space."""
+        """Check the rectangular input and return its parsed time and ticker keys."""
         keys = self._df[[self._time_column, self._tic_column]].copy()
-        keys[self._time_column] = pd.to_datetime(keys[self._time_column])
+        keys[self._time_column] = self._parse_times(keys[self._time_column])
         if keys[self._time_column].isna().any():
             raise ValueError(f"Missing timestamp in column {self._time_column!r}")
 
@@ -559,6 +568,8 @@ class PortfolioOptimizationEnv(gym.Env):
             present = keys.loc[keys[self._time_column] == time, self._tic_column]
             missing = tickers.difference(present)
             raise ValueError(f"Missing observations at {time} for {missing.tolist()}")
+
+        return keys
 
     def _reset_memory(self):
         """Resets the environment's memory."""

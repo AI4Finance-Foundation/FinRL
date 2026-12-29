@@ -71,3 +71,22 @@ def test_complete_panel_advances_both_tickers_across_windows(panel, tmp_path):
         assert state.shape == (1, 2, 2)
         assert info["end_time"] == pd.Timestamp(end)
         np.testing.assert_allclose(state[0], expected)
+
+
+@pytest.mark.parametrize(
+    ("date_format", "options"),
+    [("%m/%d/%Y", {}), ("%d/%m/%Y", {"time_format": "%d/%m/%Y"})],
+)
+def test_price_changes_across_years(panel, tmp_path, date_format, options):
+    dates = pd.to_datetime(["2024-12-09", "2024-12-10", "2025-01-02", "2025-01-03"])
+    panel["day"] = dates.strftime(date_format).repeat(2)
+    env = _environment(panel, tmp_path, **options)
+
+    # January prices must not enter the first observation in December.
+    state = env.reset()
+    np.testing.assert_allclose(state[0], [[1, 11 / 10], [1, 23 / 20]])
+
+    _, reward, _, info = env.step([0, 1, 0])
+    assert info["end_time"] == dates[2]
+    np.testing.assert_allclose(info["price_variation"], [1, 12 / 11, 24 / 23])
+    assert reward == pytest.approx(np.log(12 / 11))
