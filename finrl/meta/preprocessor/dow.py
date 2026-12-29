@@ -75,9 +75,10 @@ def get_dow_constituents(date: str | pd.Timestamp) -> tuple[str, ...]:
 
     The event history covers 2014-01-01 through 2025-12-31. The tutorial's
     2026-01-01 through 2026-03-20 trading window uses its dated current roster.
-    Dates outside those intervals are rejected.
+    Dates outside those intervals are rejected. For timezone-aware inputs,
+    membership follows the calendar date in the supplied timezone.
     """
-    date = pd.Timestamp(date).normalize()
+    date = pd.Timestamp(date).tz_localize(None).normalize()
     if date < pd.Timestamp("2014-01-01") or date > pd.Timestamp("2026-03-20"):
         raise ValueError("Bundled Dow constituents cover 2014-01-01 through 2026-03-20")
     if date >= pd.Timestamp("2026-01-01"):
