@@ -84,3 +84,45 @@ def test_crypto_env_completes_and_resets_episode(env_class):
         assert done[0]
     finally:
         env.close()
+
+
+def _multi_crypto_env(prices):
+    prices = np.asarray(prices)
+    return CryptoEnv(
+        {"price_array": prices, "tech_array": np.zeros((len(prices), 1))},
+        initial_capital=1e9,
+    )
+
+
+@pytest.mark.parametrize(
+    "price, coins",
+    [
+        (47046.73, 1),
+        (47046.7, 1),
+        (47046, 1),
+        (3423.85, 10),
+        (1000.0, 10),
+        (1.0, 1e4),
+        (1.23456789, 1e4),
+        (0.2773, 1e5),
+        (0.123456, 1e5),
+        (0.00000684, 1e10),
+    ],
+)
+def test_multi_crypto_action_follows_price_not_its_digits(price, coins):
+    env = _multi_crypto_env([[price]] * 3)
+    env.step(np.array([1.0]))
+
+    assert env.stocks[0] == pytest.approx(coins)
+    assert 1e9 - env.cash == pytest.approx(coins * price * 1.001)
+
+    env.step(np.array([-0.25]))
+    assert env.stocks[0] == pytest.approx(0.75 * coins)
+
+
+def test_multi_crypto_action_scale_skips_missing_first_prices():
+    env = _multi_crypto_env([[0.0, 20.0, 0.0], [300.0, 20.0, 0.0], [5000.0, 20.0, 0.0]])
+    env.step(np.array([1.0, 1.0, 1.0]))
+
+    assert env.stocks == pytest.approx([100.0, 1000.0, 0.0])
+    assert 1e9 - env.cash == pytest.approx((100 * 300 + 1000 * 20) * 1.001)
