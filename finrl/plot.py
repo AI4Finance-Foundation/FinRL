@@ -58,8 +58,12 @@ def backtest_plot(
     df["date"] = pd.to_datetime(df["date"])
     test_returns = get_daily_return(df, value_col_name=value_col_name)
 
+    # yfinance excludes the end date, so ask for one day more to keep the last day
+    baseline_end = pd.Timestamp(baseline_end) + pd.Timedelta(days=1)
     baseline_df = get_baseline(
-        ticker=baseline_ticker, start=baseline_start, end=baseline_end
+        ticker=baseline_ticker,
+        start=baseline_start,
+        end=baseline_end.strftime("%Y-%m-%d"),
     )
 
     baseline_df["date"] = pd.to_datetime(baseline_df["date"], format="%Y-%m-%d")
