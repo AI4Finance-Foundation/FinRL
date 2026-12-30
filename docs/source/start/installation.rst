@@ -128,15 +128,15 @@ Step 4: Install box2d (if using box2d)
 Step 5: Run `FinRL <https://github.com/AI4Finance-Foundation/FinRL>`_
 --------------------------------------------------------------------------
 
-Download the FinRL repository in terminal:
+Clone the tutorials and open Jupyter Notebook from the tutorials directory:
 
 .. code-block:: bash
 
-   git clone https://github.com/AI4Finance-Foundation/FinRL.git
+   git clone https://github.com/AI4Finance-Foundation/FinRL-Tutorials.git
+   cd FinRL-Tutorials
+   jupyter notebook
 
-Open Jupyter Notebook by typing 'jupyter notebook' in your ubuntu terminal.
-
-Locate one of the stock trading notebook in FinRL/tutorials you just downloaded. You should be able to run it.
+Open a stock trading notebook in ``1-Introduction``, such as ``Stock_NeurIPS2018_SB3.ipynb``.
 
 Windows 10
 ======================
@@ -166,9 +166,11 @@ Step 3: Install box2d (if using box2d)
 
 Step 4:  test (If using YahooFinance in China, VPN is needed)
 -------------------------------------------------------------------------------------
+From the ``FinRL`` directory, open the first notebook in the NeurIPS 2018 example:
+
 .. code-block:: bash
 
-    python Stock_NeurIPS2018.py
+    jupyter notebook finrl/applications/Stock_NeurIPS2018/Stock_NeurIPS2018_1_Data.ipynb
 
 Tips for running error
 --------------------------------------------------------------------------
