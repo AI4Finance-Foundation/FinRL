@@ -249,12 +249,18 @@ class YahooFinanceProcessor:
         start_date = pd.Timestamp(start_date)
         end_date = pd.Timestamp(end_date)
         delta = timedelta(days=1)
+        if time_interval == "1d":
+            # Yahoo excludes the end. Use the first valid instant of the next
+            # calendar day, even when clocks change at midnight.
+            next_day = end_date.tz_localize(None).normalize() + timedelta(days=1)
+            next_day = next_day.tz_localize(
+                end_date.tz, nonexistent="shift_forward", ambiguous=True
+            )
+            delta = next_day - start_date
         data_df = pd.DataFrame()
         for tic in ticker_list:
             current_tic_start_date = start_date
-            while (
-                current_tic_start_date <= end_date
-            ):  # downloading daily to workaround yfinance only allowing  max 7 calendar (not trading) days of 1 min data per single download
+            while current_tic_start_date <= end_date:
                 temp_df = yf.download(
                     tic,
                     start=current_tic_start_date,
