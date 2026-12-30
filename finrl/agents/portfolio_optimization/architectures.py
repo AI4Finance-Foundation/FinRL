@@ -3,11 +3,17 @@ from __future__ import annotations
 import numpy as np
 import torch
 from torch import nn
-from torch_geometric.data import Batch
-from torch_geometric.data import Data
-from torch_geometric.nn import RGCNConv
-from torch_geometric.nn import Sequential
-from torch_geometric.utils import to_dense_batch
+
+try:
+    from torch_geometric.data import Batch
+    from torch_geometric.data import Data
+    from torch_geometric.nn import RGCNConv
+    from torch_geometric.nn import Sequential
+    from torch_geometric.utils import to_dense_batch
+except ModuleNotFoundError as exc:
+    if exc.name != "torch_geometric":
+        raise
+    Batch = Data = RGCNConv = Sequential = to_dense_batch = None
 
 
 class EIIE(nn.Module):
@@ -310,6 +316,13 @@ class GPM(nn.Module):
             Reference article: https://doi.org/10.1016/j.neucom.2022.04.105.
         """
         super().__init__()
+        if any(
+            dep is None for dep in (Batch, Data, RGCNConv, Sequential, to_dense_batch)
+        ):
+            raise ModuleNotFoundError(
+                "GPM requires torch_geometric. Install it before instantiating GPM.",
+                name="torch_geometric",
+            )
         self.device = device
         self.softmax_temperature = softmax_temperature
 
