@@ -2,13 +2,8 @@ from __future__ import annotations
 
 import os
 
-import gym
 import numpy as np
-from numpy import random as rd
-
-gym.logger.set_level(
-    40
-)  # Block warning: 'WARN: Box bound precision lowered by casting to float32'
+from gymnasium.utils import seeding
 
 
 class StockEnvNAS100:
@@ -70,6 +65,7 @@ class StockEnvNAS100:
         )
 
         # reset()
+        self.np_random = None
         self.day = None
         self.amount = None
         self.stocks = None
@@ -96,21 +92,25 @@ class StockEnvNAS100:
         seed=None,
         options=None,
     ):
-        super().reset(seed=seed)
+        if seed is not None or self.np_random is None:
+            self.np_random, _ = seeding.np_random(seed)
         self.day = 0
         price = self.price_ary[self.day]
 
         self.stocks = (
-            self.initial_stocks + rd.randint(0, 64, size=self.initial_stocks.shape)
+            self.initial_stocks
+            + self.np_random.integers(0, 64, size=self.initial_stocks.shape)
         ).astype(np.float32)
         self.stocks_cd = np.zeros_like(self.stocks)
         self.amount = (
-            self.initial_capital * rd.uniform(0.95, 1.05) - (self.stocks * price).sum()
+            self.initial_capital * self.np_random.uniform(0.95, 1.05)
+            - (self.stocks * price).sum()
         )
 
         self.total_asset = self.amount + (self.stocks * price).sum()
         self.initial_total_asset = self.total_asset
         self.gamma_reward = 0.0
+        self.episode_return = 0.0
         return self.get_state(price)  # state
 
     def step(self, actions):
