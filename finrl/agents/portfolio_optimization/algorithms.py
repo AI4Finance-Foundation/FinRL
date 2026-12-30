@@ -130,7 +130,8 @@ class PolicyGradient:
                 obs = next_obs
 
             # gradient ascent with episode remaining buffer data
-            self._gradient_ascent()
+            if len(self.train_buffer) > 0:
+                self._gradient_ascent()
 
             # validation step
             if self.validation_env:
@@ -226,6 +227,10 @@ class PolicyGradient:
         Args:
             test: If true, it uses the test dataloader and policy.
         """
+        buffer = self.test_buffer if test else self.train_buffer
+        if len(buffer) == 0:
+            return
+
         # get batch data from dataloader
         obs, last_actions, price_variations, trf_mu = (
             next(iter(self.test_dataloader))
