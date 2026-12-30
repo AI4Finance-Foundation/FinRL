@@ -120,6 +120,19 @@ def project_distribution(
     batch, n_atoms = next_probs.shape
     delta_z = (v_max - v_min) / (n_atoms - 1)
 
+    out_dtype = next_probs.dtype
+    for tensor in (rewards, dones, support):
+        out_dtype = torch.promote_types(out_dtype, tensor.dtype)
+    work_dtype = (
+        out_dtype
+        if out_dtype.is_floating_point and out_dtype.itemsize >= 4
+        else torch.float32
+    )
+    rewards = rewards.to(work_dtype)
+    dones = dones.to(work_dtype)
+    support = support.to(work_dtype)
+    next_probs = next_probs.to(work_dtype)
+
     # r + gamma * (1 - done) * z, clipped to the support's range.
     tz = rewards.unsqueeze(1) + (1.0 - dones.unsqueeze(1)) * gamma * support.unsqueeze(
         0
@@ -147,8 +160,10 @@ def project_distribution(
     hi = torch.where(nudge_hi, hi + 1, hi)
 
     target = torch.zeros_like(next_probs)
-    lo_weight = (hi.float() - b) * next_probs
-    hi_weight = (b - lo.float()) * next_probs
+    lo_weight = (hi.to(work_dtype) - b) * next_probs
+    hi_weight = (b - lo.to(work_dtype)) * next_probs
     target.scatter_add_(1, lo.clamp(0, n_atoms - 1), lo_weight)
     target.scatter_add_(1, hi.clamp(0, n_atoms - 1), hi_weight)
+    if out_dtype.is_floating_point and target.dtype != out_dtype:
+        return target.to(out_dtype)
     return target
