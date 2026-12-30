@@ -54,8 +54,11 @@ class DRLAgent:
             raise NotImplementedError("The model requested was not implemented.")
 
         model = MODELS[model_name]
-        model_kwargs = {} if model_kwargs is None else model_kwargs
-        policy_kwargs = {} if policy_kwargs is None else policy_kwargs
+        model_kwargs = {} if model_kwargs is None else dict(model_kwargs)
+        if policy_kwargs is None:
+            policy_kwargs = dict(model_kwargs.get("policy_kwargs") or {})
+        else:
+            policy_kwargs = dict(policy_kwargs)
 
         # add device settings
         model_kwargs["device"] = device
