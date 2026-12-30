@@ -490,10 +490,13 @@ class PortfolioOptimizationEnv(gym.Env):
 
     def enumerate_portfolio(self):
         """Enumerates the current porfolio by showing the ticker symbols
-        of all the investments considered in the portfolio.
+        of all the investments considered in the portfolio. The indexes are
+        the positions of the weights in the action vector.
         """
         print("Index: 0. Tic: Cash")
-        for index, tic in enumerate(self._tic_list):
+        # The weights multiply the price variations, so they have the same order.
+        portfolio_tics = self._df_price_variation[self._tic_column].unique()
+        for index, tic in enumerate(portfolio_tics):
             print(f"Index: {index + 1}. Tic: {tic}")
 
     def _preprocess_data(self, order, normalize, tics_in_portfolio):
