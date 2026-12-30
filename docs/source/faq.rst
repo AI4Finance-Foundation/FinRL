@@ -155,7 +155,7 @@ Outline
 
     - :raw-html:`<font color="#A52A2A">I'm interested, but I know nothing. How should I start? </font>`
 
-    *1. Read the documentation from the very beginning 2. Go through * `tutorials <https://github.com/AI4Finance-Foundation/FinRL-Tutorials>`_ *3. read our papers*
+    *1. Read the documentation from the very beginning 2. Go through* `tutorials <https://github.com/AI4Finance-Foundation/FinRL-Tutorials>`_ *3. read our papers*
 
     - :raw-html:`<font color="#A52A2A">What is the development roadmap for the library?  </font>`
 
