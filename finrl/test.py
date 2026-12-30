@@ -1,11 +1,10 @@
 from __future__ import annotations
 
 from finrl.config import INDICATORS
-from finrl.config import RLlib_PARAMS
 from finrl.config import TEST_END_DATE
 from finrl.config import TEST_START_DATE
 from finrl.config_tickers import DOW_30_TICKER
-from finrl.meta.env_stock_trading.env_stocktrading import StockTradingEnv
+from finrl.meta.env_stock_trading.env_stocktrading_np import StockTradingEnv
 
 
 def test(
@@ -87,9 +86,7 @@ if __name__ == "__main__":
     env = StockTradingEnv
 
     # demo for elegantrl
-    kwargs = (
-        {}
-    )  # in current meta, with respect yahoofinance, kwargs is {}. For other data sources, such as joinquant, kwargs is not empty
+    kwargs = {}  # Yahoo Finance does not require additional parameters.
 
     account_value_erl = test(
         start_date=TEST_START_DATE,
@@ -106,10 +103,9 @@ if __name__ == "__main__":
         kwargs=kwargs,
     )
 
-    ## if users want to use rllib, or stable-baselines3, users can remove the following comments
-
     # # demo for rllib
     # import ray
+    # from finrl.config import RLlib_PARAMS
     # ray.shutdown()  # always shutdown previous session if any
     # account_value_rllib = test(
     #     start_date=TEST_START_DATE,
