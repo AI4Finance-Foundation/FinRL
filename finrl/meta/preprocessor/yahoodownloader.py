@@ -89,7 +89,7 @@ class YahooDownloader:
         # create day of the week column (monday = 0)
         data_df["day"] = data_df["date"].dt.dayofweek
         # convert date to standard string format, easy to filter
-        data_df["date"] = data_df.date.apply(lambda x: x.strftime("%Y-%m-%d"))
+        data_df["date"] = data_df["date"].dt.strftime("%Y-%m-%d")
         # drop missing data
         data_df = data_df.dropna()
         data_df = data_df.reset_index(drop=True)
