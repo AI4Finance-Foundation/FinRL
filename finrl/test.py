@@ -32,6 +32,8 @@ def test(
 
     if if_vix:
         data = dp.add_vix(data)
+    else:
+        data = dp.add_turbulence(data)
     price_array, tech_array, turbulence_array = dp.df_to_array(data, if_vix)
 
     env_config = {
