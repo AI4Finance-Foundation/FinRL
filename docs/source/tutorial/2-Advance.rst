@@ -7,7 +7,7 @@ This section is recommended for users with some familiarity of FinRL or FinRL-Me
 
 Notebooks in this section includes:
 
-1. `FinRL_Compare_ElegantRL_RLlib_Stablebaseline3.ipynb <https://github.com/AI4Finance-Foundation/FinRL/blob/master/tutorials/2-Advance/FinRL_Compare_ElegantRL_RLlib_Stablebaseline3.ipynb>`_
+1. `FinRL_Compare_ElegantRL_RLlib_Stablebaseline3.ipynb <https://github.com/AI4Finance-Foundation/FinRL-Tutorials/blob/master/2-Advance/FinRL_Compare_ElegantRL_RLlib_Stablebaseline3.ipynb>`_
 
 In this notebook, we compare the three DRL libraries that supported in FinRL. Users who know these DRL libraries might find this interesting.
 
