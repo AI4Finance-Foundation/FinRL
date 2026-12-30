@@ -181,10 +181,7 @@ class PolicyGradient:
             architecture.
           online_training_period: Period in which an online training will occur. To
             disable online learning, use a very big value.
-          batch_size: Batch size to train neural network. If None, it will use the
-            training batch size.
-          lr: Policy neural network learning rate. If None, it will use the training
-            learning rate
+          lr: Policy learning rate. If None, use the training learning rate.
           optimizer: Optimizer of neural network. If None, it will use the training
             optimizer
 
