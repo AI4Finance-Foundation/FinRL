@@ -135,8 +135,8 @@ def main():
         elif fund_data.iloc[i, 1] != fund_data.iloc[i - 3, 1]:
             OPM.iloc[i] = np.nan
         else:
-            OPM.iloc[i] = np.sum(fund_data["op_inc_q"].iloc[i - 3 : i]) / np.sum(
-                fund_data["rev_q"].iloc[i - 3 : i]
+            OPM.iloc[i] = np.sum(fund_data["op_inc_q"].iloc[i - 3 : i + 1]) / np.sum(
+                fund_data["rev_q"].iloc[i - 3 : i + 1]
             )
 
     # Net Profit Margin
@@ -147,8 +147,8 @@ def main():
         elif fund_data.iloc[i, 1] != fund_data.iloc[i - 3, 1]:
             NPM.iloc[i] = np.nan
         else:
-            NPM.iloc[i] = np.sum(fund_data["net_inc_q"].iloc[i - 3 : i]) / np.sum(
-                fund_data["rev_q"].iloc[i - 3 : i]
+            NPM.iloc[i] = np.sum(fund_data["net_inc_q"].iloc[i - 3 : i + 1]) / np.sum(
+                fund_data["rev_q"].iloc[i - 3 : i + 1]
             )
 
     # Return On Assets
@@ -160,7 +160,7 @@ def main():
             ROA.iloc[i] = np.nan
         else:
             ROA.iloc[i] = (
-                np.sum(fund_data["net_inc_q"].iloc[i - 3 : i])
+                np.sum(fund_data["net_inc_q"].iloc[i - 3 : i + 1])
                 / fund_data["tot_assets"].iloc[i]
             )
 
@@ -173,7 +173,7 @@ def main():
             ROE.iloc[i] = np.nan
         else:
             ROE.iloc[i] = (
-                np.sum(fund_data["net_inc_q"].iloc[i - 3 : i])
+                np.sum(fund_data["net_inc_q"].iloc[i - 3 : i + 1])
                 / fund_data["sh_equity"].iloc[i]
             )
 
@@ -217,7 +217,7 @@ def main():
             inv_turnover.iloc[i] = np.nan
         else:
             inv_turnover.iloc[i] = (
-                np.sum(fund_data["cogs_q"].iloc[i - 3 : i])
+                np.sum(fund_data["cogs_q"].iloc[i - 3 : i + 1])
                 / fund_data["inventories"].iloc[i]
             )
 
@@ -232,7 +232,7 @@ def main():
             acc_rec_turnover.iloc[i] = np.nan
         else:
             acc_rec_turnover.iloc[i] = (
-                np.sum(fund_data["rev_q"].iloc[i - 3 : i])
+                np.sum(fund_data["rev_q"].iloc[i - 3 : i + 1])
                 / fund_data["receivables"].iloc[i]
             )
 
@@ -247,7 +247,7 @@ def main():
             acc_pay_turnover.iloc[i] = np.nan
         else:
             acc_pay_turnover.iloc[i] = (
-                np.sum(fund_data["cogs_q"].iloc[i - 3 : i])
+                np.sum(fund_data["cogs_q"].iloc[i - 3 : i + 1])
                 / fund_data["payables"].iloc[i]
             )
 
