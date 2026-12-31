@@ -161,7 +161,7 @@ class PortfolioOptimizationEnv(gym.Env):
 
         # sort datetimes and define episode length
         self._sorted_times = sorted(set(self._df[time_column]))
-        self.episode_length = len(self._sorted_times) - time_window + 1
+        self.episode_length = len(self._sorted_times) - time_window
 
         # define action space
         self.action_space = spaces.Box(low=0, high=1, shape=(action_space,))
@@ -226,63 +226,7 @@ class PortfolioOptimizationEnv(gym.Env):
         self._terminal = self._time_index >= len(self._sorted_times) - 1
 
         if self._terminal:
-            metrics_df = pd.DataFrame(
-                {
-                    "date": self._date_memory,
-                    "returns": self._portfolio_return_memory,
-                    "rewards": self._portfolio_reward_memory,
-                    "portfolio_values": self._asset_memory["final"],
-                }
-            )
-            metrics_df.set_index("date", inplace=True)
-
-            plt.plot(metrics_df["portfolio_values"], "r")
-            plt.title("Portfolio Value Over Time")
-            plt.xlabel("Time")
-            plt.ylabel("Portfolio value")
-            plt.savefig(self._results_file / "portfolio_value.png")
-            plt.close()
-
-            plt.plot(self._portfolio_reward_memory, "r")
-            plt.title("Reward Over Time")
-            plt.xlabel("Time")
-            plt.ylabel("Reward")
-            plt.savefig(self._results_file / "reward.png")
-            plt.close()
-
-            plt.plot(self._actions_memory)
-            plt.title("Actions performed")
-            plt.xlabel("Time")
-            plt.ylabel("Weight")
-            plt.savefig(self._results_file / "actions.png")
-            plt.close()
-
-            print("=================================")
-            print("Initial portfolio value:{}".format(self._asset_memory["final"][0]))
-            print(f"Final portfolio value: {self._portfolio_value}")
-            print(
-                "Final accumulative portfolio value: {}".format(
-                    self._portfolio_value / self._asset_memory["final"][0]
-                )
-            )
-            print(
-                "Maximum DrawDown: {}".format(
-                    qs.stats.max_drawdown(metrics_df["portfolio_values"])
-                )
-            )
-            print("Sharpe ratio: {}".format(qs.stats.sharpe(metrics_df["returns"])))
-            print("=================================")
-
-            qs.plots.snapshot(
-                metrics_df["returns"],
-                show=False,
-                savefig=self._results_file / "portfolio_summary.png",
-            )
-
-            if self._new_gym_api:
-                return self._state, self._reward, self._terminal, False, self._info
-            return self._state, self._reward, self._terminal, self._info
-
+            self._handle_terminal()
         else:
             # transform action to numpy array (if it's a list)
             actions = np.array(actions, dtype=np.float32)
@@ -367,9 +311,67 @@ class PortfolioOptimizationEnv(gym.Env):
             self._reward = portfolio_reward
             self._reward = self._reward * self._reward_scaling
 
+            if self._time_index >= len(self._sorted_times) - 1:
+                self._terminal = True
+                self._handle_terminal()
+
         if self._new_gym_api:
             return self._state, self._reward, self._terminal, False, self._info
         return self._state, self._reward, self._terminal, self._info
+
+    def _handle_terminal(self):
+        metrics_df = pd.DataFrame(
+            {
+                "date": self._date_memory,
+                "returns": self._portfolio_return_memory,
+                "rewards": self._portfolio_reward_memory,
+                "portfolio_values": self._asset_memory["final"],
+            }
+        )
+        metrics_df.set_index("date", inplace=True)
+
+        plt.plot(metrics_df["portfolio_values"], "r")
+        plt.title("Portfolio Value Over Time")
+        plt.xlabel("Time")
+        plt.ylabel("Portfolio value")
+        plt.savefig(self._results_file / "portfolio_value.png")
+        plt.close()
+
+        plt.plot(self._portfolio_reward_memory, "r")
+        plt.title("Reward Over Time")
+        plt.xlabel("Time")
+        plt.ylabel("Reward")
+        plt.savefig(self._results_file / "reward.png")
+        plt.close()
+
+        plt.plot(self._actions_memory)
+        plt.title("Actions performed")
+        plt.xlabel("Time")
+        plt.ylabel("Weight")
+        plt.savefig(self._results_file / "actions.png")
+        plt.close()
+
+        print("=================================")
+        print("Initial portfolio value:{}".format(self._asset_memory["final"][0]))
+        print(f"Final portfolio value: {self._portfolio_value}")
+        print(
+            "Final accumulative portfolio value: {}".format(
+                self._portfolio_value / self._asset_memory["final"][0]
+            )
+        )
+        print(
+            "Maximum DrawDown: {}".format(
+                qs.stats.max_drawdown(metrics_df["portfolio_values"])
+            )
+        )
+        print("Sharpe ratio: {}".format(qs.stats.sharpe(metrics_df["returns"])))
+        print("=================================")
+
+        qs.plots.snapshot(
+            metrics_df["returns"],
+            show=False,
+            savefig=self._results_file / "portfolio_summary.png",
+        )
 
     def reset(self):
         """Resets the environment and returns it to its initial state (the
