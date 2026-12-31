@@ -27,8 +27,8 @@ class StockTradingEnvStopLoss(gym.Env):
         , where total_penalty = cash_penalty + stop_loss_penalty + low_profit_penalty
                 cash_penalty = max(0, sum(cash, asset_value)*cash_penalty_proportion-cash)
                 stop_loss_penalty = -1 * dot(holdings,negative_closing_diff_avg_buy)
-                low_profit_penalty = -1 * dot(holdings,negative_profit_sell_diff_avg_buy)
-                additional_reward = dot(holdings,positive_profit_sell_diff_avg_buy)
+                low_profit_penalty = -1 * dot(sold_holdings,negative_profit_sell_diff_avg_buy)
+                additional_reward = dot(sold_holdings,positive_profit_sell_diff_avg_buy)
 
         This reward function takes into account a profit/loss ratio constraint, liquidity requirement, as well as long-term accrued rewards.
         This reward function also forces the model to trade only when it's really confident to do so.
@@ -265,18 +265,20 @@ class StockTradingEnvStopLoss(gym.Env):
 
             cash_penalty = max(0, (total_assets * self.cash_penalty_proportion - cash))
             if self.current_step > 1:
-                prev_holdings = self.state_memory[-2][1 : len(self.assets) + 1]
-                stop_loss_penalty = -1 * np.dot(
-                    np.array(prev_holdings), neg_closing_diff_avg_buy
+                prev_holdings = np.array(
+                    self.state_memory[-2][1 : len(self.assets) + 1]
                 )
+                stop_loss_penalty = -1 * np.dot(prev_holdings, neg_closing_diff_avg_buy)
+                sold_holdings = np.maximum(prev_holdings - np.array(holdings), 0)
             else:
                 stop_loss_penalty = 0
+                sold_holdings = np.zeros_like(holdings)
             low_profit_penalty = -1 * np.dot(
-                np.array(holdings), neg_profit_sell_diff_avg_buy
+                sold_holdings, neg_profit_sell_diff_avg_buy
             )
             total_penalty = cash_penalty + stop_loss_penalty + low_profit_penalty
 
-            additional_reward = np.dot(np.array(holdings), pos_profit_sell_diff_avg_buy)
+            additional_reward = np.dot(sold_holdings, pos_profit_sell_diff_avg_buy)
 
             reward = (
                 (total_assets - total_penalty + additional_reward) / self.initial_amount
