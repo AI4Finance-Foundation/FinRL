@@ -17,6 +17,18 @@ from torch.distributions.normal import Normal
 # PPO
 
 
+def _unpack_reset(reset_result):
+    return reset_result[0] if isinstance(reset_result, tuple) else reset_result
+
+
+def _unpack_step(step_result):
+    if len(step_result) == 5:
+        state, reward, terminated, truncated, info = step_result
+        return state, reward, bool(terminated or truncated), info
+    state, reward, done, info = step_result
+    return state, reward, done, info
+
+
 class ActorPPO(nn.Module):
     def __init__(self, dims: [int], state_dim: int, action_dim: int):
         super().__init__()
@@ -279,12 +291,9 @@ class AgentPPO(AgentBase):
             action, logprob = (t.squeeze(0) for t in get_action(state.unsqueeze(0))[:2])
 
             ary_action = convert(action).detach().cpu().numpy()
-            ary_state, reward, done, _ = env.step(ary_action)
+            ary_state, reward, done, _ = _unpack_step(env.step(ary_action))
             if done:
-                obs = env.reset()
-                if isinstance(obs, tuple):
-                    obs = obs[0]
-                ary_state = obs
+                ary_state = _unpack_reset(env.reset())
 
             states[i] = state
             actions[i] = action
@@ -397,16 +406,13 @@ class PendulumEnv(gym.Wrapper):  # a demo of custom gym env
         seed=None,
         options=None,
     ) -> np.ndarray:  # reset the agent in env
-        obs = self.env.reset()
-        if isinstance(obs, tuple):
-            obs = obs[0]
-        return obs
+        return _unpack_reset(self.env.reset())
 
     def step(
         self, action: np.ndarray
     ) -> (np.ndarray, float, bool, dict):  # agent interacts in env
         # We suggest that adjust action space to (-1, +1) when designing a custom env.
-        state, reward, done, info_dict = self.env.step(action * 2)
+        state, reward, done, info_dict = _unpack_step(self.env.step(action * 2))
         return state.reshape(self.state_dim), float(reward), done, info_dict
 
 
@@ -417,9 +423,7 @@ def train_agent(args: Config):
     agent = args.agent_class(
         args.net_dims, args.state_dim, args.action_dim, gpu_id=args.gpu_id, args=args
     )
-    obs = env.reset()
-    if isinstance(obs, tuple):
-        obs = obs[0]
+    obs = _unpack_reset(env.reset())
     agent.states = obs[np.newaxis, :]
 
     evaluator = Evaluator(
@@ -526,9 +530,7 @@ def get_rewards_and_steps(
     env, actor, if_render: bool = False
 ) -> (float, int):  # cumulative_rewards and episode_steps
     device = next(actor.parameters()).device  # net.parameters() is a Python generator.
-    state = env.reset()
-    if isinstance(state, tuple):
-        state = state[0]
+    state = _unpack_reset(env.reset())
     episode_steps = 0
     cumulative_returns = 0.0  # sum of rewards in an episode
     for episode_steps in range(12345):
@@ -539,7 +541,7 @@ def get_rewards_and_steps(
         action = (
             tensor_action.detach().cpu().numpy()[0]
         )  # not need detach(), because using torch.no_grad() outside
-        state, reward, done, _ = env.step(action)
+        state, reward, done, _ = _unpack_step(env.step(action))
         cumulative_returns += reward
 
         if if_render:
@@ -655,7 +657,7 @@ class DRLAgent:
 
         # test on the testing env
         _torch = torch
-        state = environment.reset()
+        state = _unpack_reset(environment.reset())
         episode_returns = []  # the cumulative_return / initial_account
         episode_total_assets = [environment.initial_total_asset]
         with _torch.no_grad():
@@ -665,7 +667,7 @@ class DRLAgent:
                 action = (
                     a_tensor.detach().cpu().numpy()[0]
                 )  # not need detach(), because with torch.no_grad() outside
-                state, reward, done, _ = environment.step(action)
+                state, reward, done, _ = _unpack_step(environment.step(action))
 
                 total_asset = (
                     environment.amount
