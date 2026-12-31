@@ -456,7 +456,7 @@ class EodhdProcessor:
         # use returns to calculate turbulence
         df_price_pivot = df_price_pivot.pct_change()
 
-        unique_date = df.date.unique()
+        unique_date = df_price_pivot.index
         # start after a fixed time period
         start = time_period
         turbulence_index = [0] * start
