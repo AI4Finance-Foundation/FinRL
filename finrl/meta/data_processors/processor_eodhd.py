@@ -3,7 +3,6 @@ from __future__ import annotations
 import datetime
 import os
 import time
-from datetime import datetime
 from datetime import timedelta
 
 import numpy as np
@@ -70,7 +69,7 @@ class EodhdProcessor:
                 if next_timestamp > end_timestamp:
                     next_timestamp = end_timestamp
 
-                if ticker == VIX:
+                if ticker == "VIX":
                     url = f"https://eodhd.com/api/intraday/VIX.INDX?interval={interval}&from={start_timestamp}&to={next_timestamp}&api_token={API_TOKEN}&fmt=json"
                 else:
                     url = f"https://eodhd.com/api/intraday/{ticker}.US?interval={interval}&api_token={API_TOKEN}&fmt=json&from={start_timestamp}&to={next_timestamp}"
