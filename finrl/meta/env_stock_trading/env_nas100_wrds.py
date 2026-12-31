@@ -32,11 +32,10 @@ class StockEnvNAS100:
         beg_i, mid_i, end_i = 0, int(211210), int(422420)
 
         (i0, i1) = (beg_i, mid_i) if if_eval else (mid_i, end_i)
-        data_arrays = (
-            self.load_data(cwd) if cwd is not None else price_ary,
-            tech_ary,
-            turbulence_ary,
-        )
+        if cwd is not None:
+            data_arrays = self.load_data(cwd)
+        else:
+            data_arrays = (price_ary, tech_ary, turbulence_ary)
         if not if_trade:
             data_arrays = [ary[i0:i1:data_gap] for ary in data_arrays]
         else:
