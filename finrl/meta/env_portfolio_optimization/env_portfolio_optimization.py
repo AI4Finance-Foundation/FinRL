@@ -517,6 +517,8 @@ class PortfolioOptimizationEnv(gym.Env):
                 by=[self._tic_column, self._time_column],
                 key=lambda column: keys[column.name],
             )
+        else:
+            self._df = self._df.copy()
         # defining price variation after ordering dataframe
         self._df_price_variation = self._temporal_variation_df()
         # select only stocks in portfolio
