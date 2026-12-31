@@ -10,8 +10,6 @@ from finrl.config import DATA_SAVE_DIR
 from finrl.config import INDICATORS
 from finrl.config import RESULTS_DIR
 from finrl.config import TENSORBOARD_LOG_DIR
-from finrl.config import TEST_END_DATE
-from finrl.config import TEST_START_DATE
 from finrl.config import TRAINED_MODEL_DIR
 from finrl.config_tickers import DOW_30_TICKER
 from finrl.main import check_and_make_directories
@@ -117,11 +115,8 @@ def stock_trading_rolling_window(
     )
 
     result = pd.DataFrame()
-    actions_a2c = pd.DataFrame(columns=DOW_30_TICKER)
-    actions_ddpg = pd.DataFrame(columns=DOW_30_TICKER)
-    actions_ppo = pd.DataFrame(columns=DOW_30_TICKER)
-    actions_sac = pd.DataFrame(columns=DOW_30_TICKER)
-    actions_td3 = pd.DataFrame(columns=DOW_30_TICKER)
+    # Let the first window supply the action columns and the index name.
+    actions_a2c = actions_ddpg = actions_ppo = actions_sac = actions_td3 = None
 
     for i in range(len(train_starts)):
         print("i: ", i)
