@@ -132,9 +132,12 @@ class StockEnvNAS100:
                     self.stocks_cd[index] = 0
             for index in np.where(actions > min_action)[0]:  # buy_index:
                 if (
-                    price[index] > 0
+                    price[index] > 0 and self.amount > 0
                 ):  # Buy only if the price is > 0 (no missing data in this particular date)
-                    buy_num_shares = min(self.amount // price[index], actions[index])
+                    buy_num_shares = min(
+                        self.amount // (price[index] * (1 + self.buy_cost_pct)),
+                        actions[index],
+                    )
                     self.stocks[index] += buy_num_shares
                     self.amount -= (
                         price[index] * buy_num_shares * (1 + self.buy_cost_pct)
