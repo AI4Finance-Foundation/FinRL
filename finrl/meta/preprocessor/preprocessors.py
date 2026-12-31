@@ -104,9 +104,13 @@ class GroupByScaler(BaseEstimator, TransformerMixin):
         X = X.copy()
         for value in X[self.by].unique():
             select_mask = X[self.by] == value
-            X.loc[select_mask, self.columns] = self.scalers[value].transform(
-                X.loc[select_mask, self.columns]
-            )
+            scaled = self.scalers[value].transform(X.loc[select_mask, self.columns])
+            for col, values in zip(self.columns, scaled.T):
+                source_dtype = getattr(X[col].dtype, "numpy_dtype", X[col].dtype)
+                target_dtype = np.result_type(source_dtype, values.dtype)
+                if X[col].dtype != target_dtype:
+                    X[col] = X[col].astype(target_dtype)
+                X.loc[select_mask, col] = values
         return X
 
 
