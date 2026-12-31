@@ -23,7 +23,7 @@ def trade(
 ):
     if trade_mode == "backtesting":
         # use test function for backtesting mode
-        test(
+        return test(
             start_date,
             end_date,
             ticker_list,
@@ -33,7 +33,7 @@ def trade(
             drl_lib,
             env,
             model_name,
-            if_vix=True,
+            if_vix=if_vix,
             **kwargs,
         )
 
