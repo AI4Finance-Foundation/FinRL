@@ -443,6 +443,7 @@ class StockTradingEnv(gym.Env):
         self.trades = 0
         self.terminal = False
         # self.iteration=self.iteration
+        self.state_memory = []
         self.rewards_memory = []
         self.actions_memory = []
         self.date_memory = [self._get_date()]
