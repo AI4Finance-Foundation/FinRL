@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+
 import gymnasium as gym
 import matplotlib
 import matplotlib.pyplot as plt
@@ -128,6 +130,7 @@ class StockPortfolioEnv(gym.Env):
         # print(actions)
 
         if self.terminal:
+            os.makedirs("results", exist_ok=True)
             df = pd.DataFrame(self.portfolio_return_memory)
             df.columns = ["daily_return"]
             plt.plot(df.daily_return.cumsum(), "r")
