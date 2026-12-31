@@ -286,17 +286,23 @@ class FeatureEngineer:
         :return: (df) pandas dataframe
         """
         df = data.copy()
+        dates = pd.to_datetime(df["date"])
+        start_date = dates.min().strftime("%Y-%m-%d")
         # yfinance excludes the end date, so ask for one day more to keep the last day
-        vix_end = pd.Timestamp(df.date.max()) + pd.Timedelta(days=1)
+        vix_end = dates.max() + pd.Timedelta(days=1)
         df_vix = YahooDownloader(
-            start_date=df.date.min(),
+            start_date=start_date,
             end_date=vix_end.strftime("%Y-%m-%d"),
             ticker_list=["^VIX"],
         ).fetch_data()
         vix = df_vix[["date", "close"]]
         vix.columns = ["date", "vix"]
 
-        df = df.merge(vix, on="date")
+        # The downloader labels rows with "%Y-%m-%d" strings, so match on the calendar
+        # date and leave the caller's "date" column as it is.
+        df["_vix_date"] = dates.dt.strftime("%Y-%m-%d")
+        vix = vix.rename(columns={"date": "_vix_date"})
+        df = df.merge(vix, on="_vix_date").drop(columns="_vix_date")
         df = df.sort_values(["date", "tic"]).reset_index(drop=True)
         return df
 

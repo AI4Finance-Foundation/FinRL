@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import datetime
 from unittest.mock import patch
 
 import pandas as pd
@@ -104,3 +105,74 @@ def test_missing_vix_close_is_not_invented(vix_closes):
 
     assert result["date"].tolist() == ["2026-12-22", "2026-12-23"]
     assert result["vix"].tolist() == [15.0, 16.0]
+
+
+@pytest.mark.parametrize(
+    "dates",
+    [
+        pd.to_datetime(["2026-12-22", "2026-12-23", "2026-12-24"]),
+        [
+            datetime.date(2026, 12, 22),
+            datetime.date(2026, 12, 23),
+            datetime.date(2026, 12, 24),
+        ],
+    ],
+    ids=["datetime64", "python_date"],
+)
+def test_add_vix_merges_datetime_and_date_columns(dates):
+    shares = pd.DataFrame(
+        {
+            "date": dates,
+            "tic": ["AAA", "AAA", "AAA"],
+            "close": [100.0, 110.0, 99.0],
+        }
+    )
+    original = shares.copy()
+
+    result = add_vix(
+        shares, {"2026-12-22": 15.0, "2026-12-23": 16.0, "2026-12-24": 17.0}
+    )
+
+    pd.testing.assert_frame_equal(shares, original)
+    assert result.columns.tolist() == ["date", "tic", "close", "vix"]
+    assert result["date"].tolist() == list(dates)
+    assert result["vix"].tolist() == [15.0, 16.0, 17.0]
+
+
+def test_add_vix_aligns_intraday_timestamps_by_calendar_date():
+    times = pd.to_datetime(
+        [
+            "2026-12-22 09:30",
+            "2026-12-22 09:31",
+            "2026-12-23 09:30",
+            "2026-12-24 15:59",
+        ]
+    ).tz_localize("America/New_York")
+    shares = pd.DataFrame(
+        {
+            "date": times,
+            "tic": ["AAA"] * 4,
+            "close": [100.0, 101.0, 110.0, 99.0],
+        }
+    )
+    captured = {}
+
+    def download(ticker, start, end, **kwargs):
+        captured["start"] = start
+        captured["end"] = end
+        vix_closes = {"2026-12-22": 15.0, "2026-12-23": 16.0, "2026-12-24": 17.0}
+        index = pd.to_datetime(list(vix_closes)).rename("Date")
+        closes = list(vix_closes.values())
+        columns = ["Open", "High", "Low", "Close", "Adj Close"]
+        frame = pd.DataFrame({column: closes for column in columns}, index=index)
+        frame["Volume"] = 0
+        return frame[(index >= pd.Timestamp(start)) & (index < pd.Timestamp(end))]
+
+    with patch(
+        "finrl.meta.preprocessor.yahoodownloader.yf.download", side_effect=download
+    ):
+        result = FeatureEngineer().add_vix(shares)
+
+    assert captured == {"start": "2026-12-22", "end": "2026-12-25"}
+    assert result["date"].tolist() == list(times)
+    assert result["vix"].tolist() == [15.0, 15.0, 16.0, 17.0]
