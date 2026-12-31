@@ -522,6 +522,8 @@ class PortfolioOptimizationEnv(gym.Env):
                 by=[self._tic_column, self._time_column],
                 key=lambda column: keys[column.name],
             )
+        else:
+            self._df = self._df.copy()
         # defining price variation after ordering dataframe
         price_variation_columns = list(
             dict.fromkeys([*self._features, self._valuation_feature])
