@@ -344,7 +344,7 @@ class StockTradingEnvCashpenalty(gym.Env):
                     self.log_step(reason="CASH SHORTAGE")
                     transactions = np.where(transactions > 0, 0, transactions)
                     spend = 0
-                    costs = 0
+                    costs = proceeds * self.sell_cost_pct
                 else:
                     # ... end the cycle and penalize
                     return self.return_terminal(

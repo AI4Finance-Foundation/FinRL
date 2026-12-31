@@ -371,7 +371,7 @@ class StockTradingEnvStopLoss(gym.Env):
                     self.log_step(reason="CASH SHORTAGE")
                     actions = np.where(actions > 0, 0, actions)
                     spend = 0
-                    costs = 0
+                    costs = proceeds * self.sell_cost_pct
                 else:
                     # ... end the cycle and penalize
                     return self.return_terminal(
