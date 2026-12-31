@@ -72,9 +72,9 @@ class WrdsProcessor:
         empty = True
         stock_set = tuple(ticker_list)
         for i in dates:
-            x = data_fetch_wrds(i, stock_set, time_interval)
+            x = data_fetch_wrds(i, stock_set)
 
-            if not x[1]:
+            if not x[1] and not x[0].empty:
                 empty = False
                 dataset = x[0]
                 dataset = self.preprocess_to_ohlcv(
