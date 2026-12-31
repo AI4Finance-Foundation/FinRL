@@ -162,14 +162,13 @@ class BitcoinEnv(gym.Env):
         device = agent.device
 
         state, _ = self.reset()
+        init_price = self.day_price[0]
         episode_returns = list()
         episode_returns.append(1)
         btc_returns = list()  # the cumulative_return / initial_account
+        btc_returns.append(1)
         with _torch.no_grad():
-            for i in range(self.max_step):
-                if i == 0:
-                    init_price = self.day_price[0]
-                btc_returns.append(self.day_price[i] / init_price)
+            for _ in range(self.max_step):
                 s_tensor = _torch.as_tensor((state,), device=device)
                 a_tensor = act(s_tensor)  # action_tanh = act.forward()
                 action = (
@@ -177,7 +176,8 @@ class BitcoinEnv(gym.Env):
                 )  # not need detach(), because with torch.no_grad() outside
                 state, _, terminated, truncated, _ = self.step(action)
 
-                episode_returns.append(self.total_asset / 1e6)
+                episode_returns.append(self.total_asset / self.initial_account)
+                btc_returns.append(self.day_price[0] / init_price)
                 if terminated or truncated:
                     break
 
@@ -191,6 +191,7 @@ class BitcoinEnv(gym.Env):
         plt.xlabel("multiple of initial_account")
         plt.legend()
         plt.savefig(f"{cwd}/cumulative_return.jpg")
+        plt.close()
         return episode_returns, btc_returns
 
     def load_data(
