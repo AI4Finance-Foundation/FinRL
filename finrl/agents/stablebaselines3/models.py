@@ -141,7 +141,7 @@ class DRLAgent:
         # must not end up holding the noise object in place of its name.
         model_kwargs = dict(model_kwargs)
 
-        if "action_noise" in model_kwargs:
+        if isinstance(model_kwargs.get("action_noise"), str):
             n_actions = self.env.action_space.shape[-1]
             model_kwargs["action_noise"] = NOISE[model_kwargs["action_noise"]](
                 mean=np.zeros(n_actions), sigma=0.1 * np.ones(n_actions)
@@ -271,7 +271,7 @@ class DRLEnsembleAgent:
             MODEL_KWARGS[model_name] if model_kwargs is None else model_kwargs
         )
 
-        if "action_noise" in temp_model_kwargs:
+        if isinstance(temp_model_kwargs.get("action_noise"), str):
             n_actions = env.action_space.shape[-1]
             temp_model_kwargs["action_noise"] = NOISE[
                 temp_model_kwargs["action_noise"]
