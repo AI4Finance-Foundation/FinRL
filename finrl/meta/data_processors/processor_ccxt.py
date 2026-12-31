@@ -23,15 +23,21 @@ class CCXTEngineer:
 
         def ohlcv(dt, pair, period="1d"):
             ohlcv = []
-            limit = 1000
-            if period == "1m":
-                limit = 720
-            elif period == "1d":
-                limit = 1
-            elif period == "1h":
-                limit = 24
-            elif period == "5m":
-                limit = 288
+            period_limits = {
+                "1m": 720,
+                "3m": 480,
+                "5m": 288,
+                "15m": 96,
+                "30m": 48,
+                "1h": 24,
+                "2h": 12,
+                "4h": 6,
+                "6h": 4,
+                "8h": 3,
+                "12h": 2,
+                "1d": 1,
+            }
+            limit = period_limits.get(period, 1000)
             for i in dt:
                 start_dt = i
                 since = calendar.timegm(start_dt.utctimetuple()) * 1000
