@@ -88,3 +88,99 @@ def test_get_model_then_learn_runs_a_few_steps(env, model_name):
     DRLAgent.train_model(
         model, tb_log_name=model_name, total_timesteps=64, callbacks=None
     )
+
+
+def _make_ensemble_df(n_days: int) -> pd.DataFrame:
+    dates = pd.date_range("2020-01-01", periods=n_days).strftime("%Y-%m-%d")
+    rows = [
+        {"date": date, "tic": "AAA", "close": 100.0 - idx, "turbulence": 1.0}
+        for idx, date in enumerate(dates)
+    ] + [
+        {"date": date, "tic": "BBB", "close": 80.0 - 0.5 * idx, "turbulence": 1.0}
+        for idx, date in enumerate(dates)
+    ]
+    df = pd.DataFrame(rows)
+    df.index = df.date.factorize()[0]
+    return df
+
+
+def _make_ensemble_agent(
+    df: pd.DataFrame, rebalance_window: int, validation_window: int
+):
+    dates = df["date"].unique().tolist()
+    return DRLEnsembleAgent(
+        df=df,
+        train_period=(dates[0], dates[4]),
+        val_test_period=(dates[4], dates[-1]),
+        rebalance_window=rebalance_window,
+        validation_window=validation_window,
+        stock_dim=2,
+        hmax=10,
+        initial_amount=1000,
+        buy_cost_pct=0.0,
+        sell_cost_pct=0.0,
+        reward_scaling=1.0,
+        state_space=5,
+        action_space=2,
+        tech_indicator_list=[],
+        print_verbosity=1000,
+    )
+
+
+def test_run_ensemble_strategy_skips_unconfigured_models_and_completes(
+    tmp_path, monkeypatch
+):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "results").mkdir()
+    (tmp_path / "trained_models").mkdir()
+    df = _make_ensemble_df(16)
+    agent = _make_ensemble_agent(df, rebalance_window=2, validation_window=4)
+
+    summary = agent.run_ensemble_strategy(
+        A2C_model_kwargs={"n_steps": 2, "learning_rate": 0.001},
+        PPO_model_kwargs={"n_steps": 2, "batch_size": 2, "learning_rate": 0.001},
+        DDPG_model_kwargs=None,
+        SAC_model_kwargs=None,
+        TD3_model_kwargs=None,
+        timesteps_dict={"a2c": 8, "ppo": 8},
+    )
+
+    assert len(summary) == 3
+    assert summary["Iter"].tolist() == [6, 8, 10]
+    assert set(summary["Model Used"]).issubset({"A2C", "PPO"})
+    assert summary[["DDPG Sharpe", "SAC Sharpe", "TD3 Sharpe"]].isna().all().all()
+    assert (tmp_path / "results" / "account_value_trade_ensemble_6.csv").exists()
+    assert (tmp_path / "results" / "account_value_trade_ensemble_8.csv").exists()
+    assert (tmp_path / "results" / "account_value_trade_ensemble_10.csv").exists()
+
+
+def test_run_ensemble_strategy_selects_best_trained_model_when_all_sharpes_below_minus_one(
+    tmp_path, monkeypatch
+):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "results").mkdir()
+    (tmp_path / "trained_models").mkdir()
+    df = _make_ensemble_df(12)
+    agent = _make_ensemble_agent(df, rebalance_window=2, validation_window=4)
+
+    sharpe_by_model = {"a2c": -1.5, "ppo": -1.2}
+    monkeypatch.setattr(
+        DRLEnsembleAgent,
+        "get_validation_sharpe",
+        staticmethod(lambda iteration, model_name: sharpe_by_model[model_name]),
+    )
+
+    summary = agent.run_ensemble_strategy(
+        A2C_model_kwargs={"n_steps": 2, "learning_rate": 0.001},
+        PPO_model_kwargs={"n_steps": 2, "batch_size": 2, "learning_rate": 0.001},
+        DDPG_model_kwargs=None,
+        SAC_model_kwargs=None,
+        TD3_model_kwargs=None,
+        timesteps_dict={"a2c": 8, "ppo": 8},
+    )
+
+    assert summary["Model Used"].tolist() == ["PPO"]
+    assert summary["A2C Sharpe"].tolist() == [-1.5]
+    assert summary["PPO Sharpe"].tolist() == [-1.2]
+    assert summary["DDPG Sharpe"].isna().all()
+    assert (tmp_path / "results" / "account_value_trade_ensemble_6.csv").exists()
