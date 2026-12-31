@@ -184,16 +184,28 @@ class WrdsProcessor:
                 df2 = pd.concat([df2, temp_df], axis=0, ignore_index=True)
 
         # fill nan data
-        df = df2.sort_values(by=["tic", "time"])
-        for i in range(df.shape[0]):
-            if float(df.iloc[i]["volume"]) == 0:
-                previous_close = df.iloc[i - 1]["close"]
-                if str(previous_close) == "nan":
-                    raise ValueError("Error nan price")
-                df.iloc[i, 1] = previous_close
-                df.iloc[i, 2] = previous_close
-                df.iloc[i, 3] = previous_close
-                df.iloc[i, 4] = previous_close
+        df = df2.sort_values(by=["tic", "time"]).reset_index(drop=True)
+        for tic in tic_list:
+            tic_indices = df.index[df["tic"] == tic]
+            first_valid_close = None
+            for idx in tic_indices:
+                if pd.notna(df.iat[idx, 4]):
+                    first_valid_close = df.iat[idx, 4]
+                    break
+            if first_valid_close is None:
+                raise ValueError("Error nan price")
+            for pos, idx in enumerate(tic_indices):
+                if float(df.iat[idx, 5]) == 0:
+                    if pos == 0:
+                        fill_price = first_valid_close
+                    else:
+                        fill_price = df.iat[tic_indices[pos - 1], 4]
+                    if pd.isna(fill_price):
+                        raise ValueError("Error nan price")
+                    df.iloc[idx, 1] = fill_price
+                    df.iloc[idx, 2] = fill_price
+                    df.iloc[idx, 3] = fill_price
+                    df.iloc[idx, 4] = fill_price
         # check if nan
         ary = df[["open", "high", "low", "close", "volume"]].values
         assert not np.isnan(np.min(ary))
