@@ -63,6 +63,9 @@ def _unbatch_infos(infos: dict[str, Any], num_envs: int) -> list[dict[str, Any]]
         for key, value in batched.items():
             if key.startswith("_"):
                 continue
+            mask = batched.get(f"_{key}")
+            if mask is not None and not mask[i]:
+                continue
             out[key] = _unbatch_one(value, i) if isinstance(value, dict) else value[i]
         return out
 

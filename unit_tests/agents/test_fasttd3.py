@@ -15,8 +15,11 @@ import gymnasium as gym
 import numpy as np
 import pytest
 import torch
+from gymnasium.wrappers import RecordEpisodeStatistics
+from stable_baselines3.common.callbacks import BaseCallback
 
 from finrl.agents.fasttd3 import FastTD3
+from finrl.agents.fasttd3.agent import _unbatch_infos
 from finrl.agents.fasttd3.buffer import GPUReplayBuffer
 from finrl.agents.fasttd3.networks import project_distribution
 
@@ -216,3 +219,101 @@ def test_fasttd3_save_and_load_round_trips_predictions(vector_env, tmp_path):
     action_before, _ = model.predict(obs[0], deterministic=True)
     action_after, _ = loaded.predict(obs[0], deterministic=True)
     assert np.allclose(action_before, action_after)
+
+
+def test_unbatch_infos_respects_gymnasium_presence_masks():
+    batched = {
+        "episode_return": np.array([5.5, 0.0]),
+        "_episode_return": np.array([True, False]),
+        "nested": {
+            "score": np.array([1.0, 0.0]),
+            "_score": np.array([True, False]),
+        },
+        "_nested": np.array([True, False]),
+        "shared": np.array([10, 20]),
+    }
+
+    unbatched = _unbatch_infos(batched, num_envs=2)
+
+    assert unbatched[0] == {
+        "episode_return": np.float64(5.5),
+        "nested": {"score": np.float64(1.0)},
+        "shared": np.int64(10),
+    }
+    assert unbatched[1] == {"shared": np.int64(20)}
+
+
+def test_fasttd3_learn_callback_omits_unreported_episode_infos():
+    class _FixedHorizonEnv(gym.Env):
+        def __init__(self, horizon: int, terminal_reward: float) -> None:
+            self.horizon = horizon
+            self.terminal_reward = terminal_reward
+            self.observation_space = gym.spaces.Box(
+                -1.0, 1.0, shape=(3,), dtype=np.float32
+            )
+            self.action_space = gym.spaces.Box(-1.0, 1.0, shape=(1,), dtype=np.float32)
+            self._step = 0
+
+        def reset(self, *, seed=None, options=None):
+            super().reset(seed=seed)
+            self._step = 0
+            return np.zeros(3, dtype=np.float32), {}
+
+        def step(self, action):
+            self._step += 1
+            terminated = self._step >= self.horizon
+            reward = self.terminal_reward if terminated else 0.0
+            return np.zeros(3, dtype=np.float32), reward, terminated, False, {}
+
+    class _EpisodeStatsCallback(BaseCallback):
+        def __init__(self) -> None:
+            super().__init__(verbose=0)
+            self.episodes: list[tuple[int, float, int]] = []
+            self.infos_by_step: list[list[dict]] = []
+
+        def _on_step(self) -> bool:
+            infos = self.locals["infos"]
+            self.infos_by_step.append(infos)
+            for env_idx, info in enumerate(infos):
+                if "episode" in info:
+                    ep = info["episode"]
+                    self.episodes.append((env_idx, float(ep["r"]), int(ep["l"])))
+            return True
+
+    venv = gym.vector.SyncVectorEnv(
+        [
+            lambda: RecordEpisodeStatistics(
+                _FixedHorizonEnv(horizon=2, terminal_reward=2.0)
+            ),
+            lambda: RecordEpisodeStatistics(
+                _FixedHorizonEnv(horizon=6, terminal_reward=10.0)
+            ),
+        ]
+    )
+    try:
+        callback = _EpisodeStatsCallback()
+        model = FastTD3(
+            venv,
+            actor_net_arch=(16,),
+            critic_net_arch=(16,),
+            buffer_size=64,
+            learning_starts=100,
+            batch_size=8,
+            n_atoms=11,
+            seed=0,
+        )
+        model.learn(total_timesteps=12, callback=callback)
+    finally:
+        venv.close()
+
+    assert callback.episodes == [
+        (0, 2.0, 2),
+        (0, 2.0, 2),
+        (1, 10.0, 6),
+    ]
+    assert np.mean([r for _, r, _ in callback.episodes]) == pytest.approx(14.0 / 3.0)
+    for step_idx in (0, 1, 2, 3, 4):
+        assert "episode" not in callback.infos_by_step[step_idx][1]
+    assert "episode" not in callback.infos_by_step[5][0]
+    assert callback.infos_by_step[5][1]["episode"]["r"] == pytest.approx(10.0)
+    assert callback.infos_by_step[5][1]["episode"]["l"] == 6
