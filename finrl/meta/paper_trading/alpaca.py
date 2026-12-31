@@ -100,6 +100,9 @@ class PaperTradingAlpaca:
                 "Fail to connect Alpaca. Please check account info and internet connection."
             )
 
+        # market data client, the REST client above only handles the orders
+        self.data_processor = AlpacaProcessor(API_KEY=API_KEY, API_SECRET=API_SECRET)
+
         # read trading time interval
         if time_interval == "1s":
             self.time_interval = 1
@@ -318,8 +321,7 @@ class PaperTradingAlpaca:
         return failed
 
     def get_state(self):
-        alpaca = AlpacaProcessor(api=self.alpaca)
-        price, tech, turbulence = alpaca.fetch_latest_data(
+        price, tech, turbulence = self.data_processor.fetch_latest_data(
             ticker_list=self.stockUniverse,
             time_interval="1Min",
             tech_indicator_list=self.tech_indicator_list,

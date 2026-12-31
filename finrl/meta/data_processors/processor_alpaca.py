@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 import pandas_market_calendars as tc
 import pytz
+from alpaca.common.enums import Sort
 from alpaca.data.historical import StockHistoricalDataClient
 from alpaca.data.requests import StockBarsRequest
 from alpaca.data.timeframe import TimeFrame
@@ -414,8 +415,12 @@ class AlpacaProcessor:
     ) -> pd.DataFrame:
         frames = []
         for ticker in ticker_list:
+            # Newest bars first, the default order returns the oldest ones
             request_params = StockBarsRequest(
-                symbol_or_symbols=[ticker], timeframe=TimeFrame.Minute, limit=limit
+                symbol_or_symbols=[ticker],
+                timeframe=TimeFrame.Minute,
+                limit=limit,
+                sort=Sort.DESC,
             )
             bars = self.client.get_stock_bars(request_params).df
             if bars.empty:
@@ -450,7 +455,10 @@ class AlpacaProcessor:
         latest_price = price_array[-1]
         latest_tech = tech_array[-1]
         request_params = StockBarsRequest(
-            symbol_or_symbols="VIXY", timeframe=TimeFrame.Minute, limit=1
+            symbol_or_symbols="VIXY",
+            timeframe=TimeFrame.Minute,
+            limit=1,
+            sort=Sort.DESC,
         )
         turb_df = self.client.get_stock_bars(request_params).df
         latest_turb = turb_df["close"].values
