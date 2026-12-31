@@ -59,7 +59,7 @@ class CCXTEngineer:
         crypto_column = pd.MultiIndex.from_product(
             [pair_list, ["open", "high", "low", "close", "volume"]]
         )
-        first_time = True
+        frames = []
         for pair in pair_list:
             start_dt = datetime.strptime(start, "%Y%m%d %H:%M:%S")
             end_dt = datetime.strptime(end, "%Y%m%d %H:%M:%S")
@@ -76,13 +76,21 @@ class CCXTEngineer:
                     for time in range(start_timestamp, end_timestamp, 60 * 1440)
                 ]
             df = ohlcv(date_list, pair, period)
-            if first_time:
-                dataset = pd.DataFrame(columns=crypto_column, index=df["time"].values)
-                first_time = False
             temp_col = pd.MultiIndex.from_product(
                 [[pair], ["open", "high", "low", "close", "volume"]]
             )
-            dataset[temp_col] = df[["open", "high", "low", "close", "volume"]].values
+            frame = df[["open", "high", "low", "close", "volume"]].copy()
+            frame.columns = temp_col
+            frame.index = pd.Index(df["time"].values)
+            # Daily requests can overlap when an exchange has gaps; keep one bar each.
+            frames.append(frame[~frame.index.duplicated()])
+        non_empty = [frame for frame in frames if not frame.empty]
+        if non_empty:
+            dataset = (
+                pd.concat(non_empty, axis=1).reindex(columns=crypto_column).sort_index()
+            )
+        else:
+            dataset = pd.DataFrame(columns=crypto_column)
         print("Actual end time: " + str(df["time"].values[-1]))
         return dataset
 
