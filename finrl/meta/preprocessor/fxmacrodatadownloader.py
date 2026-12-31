@@ -226,6 +226,14 @@ class FXMacroDataMacroDownloader:
     def _date_params(self) -> dict:
         return {"start_date": self.start_date, "end_date": self.end_date}
 
+    @staticmethod
+    def _first_number(row: dict, *keys):
+        for key in keys:
+            parsed = number(row.get(key))
+            if parsed is not None:
+                return parsed
+        return None
+
     def _rows_to_frame(self, indicator: str, rows: list, dataset: str) -> pd.DataFrame:
         data = []
         for row in rows:
@@ -235,7 +243,7 @@ class FXMacroDataMacroDownloader:
                 continue
             prediction, prediction_count = prediction_summary(row)
             actual = number(row.get("actual"))
-            value = number(row.get("val") or row.get("value"))
+            value = self._first_number(row, "val", "value")
             if value is None:
                 value = actual
             data.append(
@@ -249,10 +257,8 @@ class FXMacroDataMacroDownloader:
                     "actual": actual if actual is not None else value,
                     "previous": number(row.get("previous")),
                     "revised_previous": number(row.get("revised_previous")),
-                    "consensus": number(
-                        row.get("consensus")
-                        or row.get("expected")
-                        or row.get("estimate")
+                    "consensus": self._first_number(
+                        row, "consensus", "expected", "estimate"
                     ),
                     "forecast": number(row.get("forecast")),
                     "surprise": number(row.get("surprise")),
