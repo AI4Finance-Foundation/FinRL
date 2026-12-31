@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import pandas as pd
 import pytest
+from sklearn.preprocessing import MaxAbsScaler
 from sklearn.preprocessing import MinMaxScaler
+from sklearn.preprocessing import StandardScaler
 
 from finrl.meta.preprocessor.preprocessors import GroupByScaler
 
@@ -147,3 +149,61 @@ def test_minmax_fit_transform_other_df():
         -5 / 2,
         0.2,
     ]
+
+
+def test_fit_transform_upcasts_integer_and_float32_columns():
+    data = pd.DataFrame(
+        {
+            "tic": ["AAPL", "AAPL", "AAPL", "MSFT", "MSFT", "MSFT"],
+            "close": pd.array(
+                [100.0, 120.0, 150.0, 200.0, 220.0, 260.0], dtype="float32"
+            ),
+            "volume": [1000, 2000, 3000, 4000, 6000, 12000],
+            "trades": pd.array([10, 20, 30, 40, 50, 60], dtype="Int64"),
+            "unscaled_count": [1, 2, 3, 4, 5, 6],
+        }
+    )
+    original = data.copy()
+
+    transformed = GroupByScaler(
+        by="tic",
+        scaler=MaxAbsScaler,
+        columns=["close", "volume", "trades"],
+    ).fit_transform(data)
+
+    pd.testing.assert_frame_equal(data, original)
+    assert transformed["close"].tolist() == pytest.approx(
+        [2 / 3, 0.8, 1.0, 10 / 13, 11 / 13, 1.0]
+    )
+    assert transformed["volume"].tolist() == pytest.approx(
+        [1 / 3, 2 / 3, 1.0, 1 / 3, 0.5, 1.0]
+    )
+    assert transformed["trades"].tolist() == pytest.approx(
+        [1 / 3, 2 / 3, 1.0, 2 / 3, 5 / 6, 1.0]
+    )
+    assert transformed["unscaled_count"].tolist() == [1, 2, 3, 4, 5, 6]
+    assert transformed["unscaled_count"].dtype == "int64"
+
+
+def test_transform_on_integer_column_matches_standard_scaler():
+    train_df = pd.DataFrame(
+        {
+            "tic": ["AAPL", "AAPL", "AAPL"],
+            "volume": [1000, 2000, 3000],
+        }
+    )
+    test_df = pd.DataFrame(
+        {
+            "tic": ["AAPL", "AAPL"],
+            "volume": [1500, 2500],
+        }
+    )
+
+    scaler = GroupByScaler(by="tic", scaler=StandardScaler).fit(train_df)
+    transformed = scaler.transform(test_df)
+
+    assert transformed["volume"].tolist() == pytest.approx(
+        [-0.6123724356957946, 0.6123724356957946]
+    )
+    assert test_df["volume"].tolist() == [1500, 2500]
+    assert test_df["volume"].dtype == "int64"
