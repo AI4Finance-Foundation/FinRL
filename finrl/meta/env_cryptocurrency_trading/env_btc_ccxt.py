@@ -98,7 +98,7 @@ class BitcoinEnv(gym.Env):
         stock_action = action[0]
         """buy or sell stock"""
         adj = self.day_price[0]
-        if stock_action < 0:
+        if stock_action < 0 and adj > 0:
             stock_action = max(
                 0, min(-1 * stock_action, 0.5 * self.total_asset / adj + self.stocks)
             )

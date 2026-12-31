@@ -126,3 +126,45 @@ def test_multi_crypto_action_scale_skips_missing_first_prices():
 
     assert env.stocks == pytest.approx([100.0, 1000.0, 0.0])
     assert 1e9 - env.cash == pytest.approx((100 * 300 + 1000 * 20) * 1.001)
+
+
+def test_bitcoin_sell_skips_zero_price():
+    prices = np.array([[100.0], [0.0], [100.0]])
+    env = BitcoinEnv(
+        price_ary=prices,
+        tech_ary=np.zeros((3, 7)),
+        time_frequency=1,
+        initial_account=1000.0,
+        transaction_fee_percent=0.001,
+    )
+    env.reset()
+    env.step(np.array([5.0], dtype=np.float32))
+    assert env.account == pytest.approx(499.5)
+    assert env.stocks == pytest.approx(5.0)
+
+    # A sell order during a missing (0.0) price bar must be skipped without dividing by zero.
+    env.step(np.array([-1.0], dtype=np.float32))
+    assert env.account == pytest.approx(499.5)
+    assert env.stocks == pytest.approx(5.0)
+    assert env.total_asset == pytest.approx(999.5)
+
+
+def test_bitcoin_sell_skips_zero_price_when_total_asset_is_zero():
+    prices = np.array([[100.0], [0.0], [0.0], [100.0]])
+    env = BitcoinEnv(
+        price_ary=prices,
+        tech_ary=np.zeros((4, 7)),
+        time_frequency=1,
+        initial_account=1000.0,
+        transaction_fee_percent=0.001,
+    )
+    env.reset()
+    env.step(np.array([10.0], dtype=np.float32))
+    env.step(np.array([0.0], dtype=np.float32))
+    assert env.total_asset == 0.0
+    holdings = env.stocks
+
+    env.step(np.array([-1.0], dtype=np.float32))
+    assert env.account == 0.0
+    assert env.stocks == pytest.approx(holdings)
+    assert env.total_asset == pytest.approx(holdings * 100.0)
