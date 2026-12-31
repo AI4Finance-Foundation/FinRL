@@ -518,7 +518,12 @@ class PortfolioOptimizationEnv(gym.Env):
                 key=lambda column: keys[column.name],
             )
         # defining price variation after ordering dataframe
-        self._df_price_variation = self._temporal_variation_df()
+        price_variation_columns = list(
+            dict.fromkeys([*self._features, self._valuation_feature])
+        )
+        self._df_price_variation = self._temporal_variation_df(
+            columns=price_variation_columns
+        )
         # select only stocks in portfolio
         if tics_in_portfolio != "all":
             self._df_price_variation = self._df_price_variation[
@@ -534,8 +539,8 @@ class PortfolioOptimizationEnv(gym.Env):
         )
         # transform numeric variables to float32 (compatibility with pytorch)
         self._df[self._features] = self._df[self._features].astype("float32")
-        self._df_price_variation[self._features] = self._df_price_variation[
-            self._features
+        self._df_price_variation[price_variation_columns] = self._df_price_variation[
+            price_variation_columns
         ].astype("float32")
 
     def _parse_times(self, values):
@@ -646,20 +651,22 @@ class PortfolioOptimizationEnv(gym.Env):
         else:
             print("No normalization was performed.")
 
-    def _temporal_variation_df(self, periods=1):
+    def _temporal_variation_df(self, periods=1, columns=None):
         """Calculates the temporal variation dataframe. For each feature, this
         dataframe contains the rate of the current feature's value and the last
         feature's value given a period. It's used to normalize the dataframe.
 
         Args:
             periods: Periods (in time indexes) to calculate temporal variation.
+            columns: Columns to compute temporal variation for. Defaults to features.
 
         Returns:
             Temporal variation dataframe.
         """
+        target_columns = self._features if columns is None else columns
         df_temporal_variation = self._df.copy()
         prev_columns = []
-        for column in self._features:
+        for column in target_columns:
             prev_column = f"prev_{column}"
             prev_columns.append(prev_column)
             df_temporal_variation[prev_column] = df_temporal_variation.groupby(
