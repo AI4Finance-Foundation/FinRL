@@ -145,3 +145,34 @@ def test_trf_hold_and_stock_to_stock_switch(tmp_path):
     # switching fully from AAA to BBB keeps zero cash before and after: mu = (1 - c)^2
     env.step([0.0, 0.0, 1.0])
     assert env._info["trf_mu"] == pytest.approx((1 - 0.001) ** 2)
+
+
+@pytest.mark.parametrize("tics_in_portfolio", [["BBB", "CCC"], ["CCC", "BBB"]])
+def test_enumerate_portfolio_names_the_weights(tmp_path, capsys, tics_in_portfolio):
+    closes = {"AAA": [100.0, 100.0], "BBB": [100.0, 110.0], "CCC": [100.0, 120.0]}
+    data = pd.DataFrame(
+        [
+            {"date": date, "tic": tic, "close": close}
+            for tic, prices in closes.items()
+            for date, close in zip(["2025-01-06", "2025-01-07"], prices)
+        ]
+    )
+    env = PortfolioOptimizationEnv(
+        df=data,
+        initial_amount=10000.0,
+        features=["close"],
+        tics_in_portfolio=tics_in_portfolio,
+        cwd=str(tmp_path),
+    )
+    env.reset()
+    capsys.readouterr()
+
+    env.enumerate_portfolio()
+    assert capsys.readouterr().out.splitlines() == [
+        "Index: 0. Tic: Cash",
+        "Index: 1. Tic: BBB",
+        "Index: 2. Tic: CCC",
+    ]
+    # All the money at index 2 earns the return of CCC.
+    env.step([0, 0, 1])
+    assert env._portfolio_value == pytest.approx(12000.0)
