@@ -108,7 +108,7 @@ class StockTradingEnv(gym.Env):
 
         # initialize reward
         self.reward = 0
-        self.turbulence = 0
+        self.turbulence = self._read_turbulence()
         self.cost = 0
         self.trades = 0
         self.episode = 0
@@ -365,10 +365,7 @@ class StockTradingEnv(gym.Env):
             self.day += 1
             self.data = self._row(self.day)
             if self.turbulence_threshold is not None:
-                if self._num_tics == 1:
-                    self.turbulence = self.data[self.risk_indicator_col]
-                elif self._num_tics > 1:
-                    self.turbulence = self.data[self.risk_indicator_col].values[0]
+                self.turbulence = self._read_turbulence()
             self.state = self._update_state()
             active = self._active_mask()
             if active is not None:
@@ -409,6 +406,13 @@ class StockTradingEnv(gym.Env):
             return self.df.loc[day, :]
         return self.df.iloc[self._day_slices[day]]
 
+    def _read_turbulence(self):
+        if self.turbulence_threshold is None:
+            return 0
+        if self._num_tics == 1:
+            return self.data[self.risk_indicator_col]
+        return self.data[self.risk_indicator_col].values[0]
+
     def reset(
         self,
         *,
@@ -438,7 +442,7 @@ class StockTradingEnv(gym.Env):
             )
             self.asset_memory = [previous_total_asset]
 
-        self.turbulence = 0
+        self.turbulence = self._read_turbulence()
         self.cost = 0
         self.trades = 0
         self.terminal = False
