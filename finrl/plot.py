@@ -201,7 +201,7 @@ def plot_result(
         ax.plot(
             x,
             result[col],
-            color=colors[i],
+            color=colors[i % len(colors)],
             linewidth=1,
             linestyle="-",
         )
