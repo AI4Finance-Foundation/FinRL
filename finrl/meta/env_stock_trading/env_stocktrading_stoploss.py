@@ -346,14 +346,14 @@ class StockTradingEnvStopLoss(gym.Env):
             self.closing_diff_avg_buy = closings - (
                 self.stoploss_penalty * self.avg_buy_price
             )
-            if begin_cash >= self.stoploss_penalty * self.initial_amount:
-                # clear out position if stop-loss criteria is met
-                actions = np.where(
-                    self.closing_diff_avg_buy < 0, -np.array(holdings), actions
-                )
+            # Clear out position if stop-loss criteria is met:
+            # current price < stoploss_penalty * avg_buy_price
+            actions = np.where(
+                self.closing_diff_avg_buy < 0, -np.array(holdings), actions
+            )
 
-                if any(np.clip(self.closing_diff_avg_buy, -np.inf, 0) < 0):
-                    self.log_step(reason="STOP LOSS")
+            if any(np.clip(self.closing_diff_avg_buy, -np.inf, 0) < 0):
+                self.log_step(reason="STOP LOSS")
 
             # compute our proceeds from sells, and add to cash
             sells = -np.clip(actions, -np.inf, 0)
