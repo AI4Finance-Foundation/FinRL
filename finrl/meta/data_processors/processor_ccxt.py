@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import calendar
-from datetime import datetime, timezone
+from datetime import datetime
+from datetime import timezone
 
 import ccxt
 import numpy as np
@@ -98,7 +99,10 @@ class CCXTEngineer:
             )
         else:
             dataset = pd.DataFrame(columns=crypto_column)
-        print("Actual end time: " + str(df["time"].values[-1]))
+        if not dataset.empty:
+            print("Actual end time: " + str(dataset.index[-1]))
+        else:
+            print("Actual end time: None")
         return dataset
 
     def add_technical_indicators(
