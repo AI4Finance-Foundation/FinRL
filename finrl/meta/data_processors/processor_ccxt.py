@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import calendar
-from datetime import datetime, timezone
+from datetime import datetime
+from datetime import timezone
 
 import ccxt
 import numpy as np
@@ -115,23 +116,16 @@ class CCXTEngineer:
             "close_60_sma",
         ],
     ):
-        df = df.dropna()
-        df = df.copy()
-        column_list = [
-            pair_list,
-            ["open", "high", "low", "close", "volume"] + (tech_indicator_list),
-        ]
+        df = df.dropna().sort_index()
+        fields = ["open", "high", "low", "close", "volume"]
+        column_list = [pair_list, fields + tech_indicator_list]
         column = pd.MultiIndex.from_product(column_list)
         index_list = df.index
         dataset = pd.DataFrame(columns=column, index=index_list)
         for pair in pair_list:
-            pair_column = pd.MultiIndex.from_product(
-                [[pair], ["open", "high", "low", "close", "volume"]]
-            )
-            dataset[pair_column] = df[pair]
-            temp_df = df[pair].reset_index().sort_values(by=["index"])
-            temp_df = temp_df.rename(columns={"index": "date"})
-            crypto_df = Sdf.retype(temp_df.copy())
+            pair_df = df[pair][fields]
+            dataset[pd.MultiIndex.from_product([[pair], fields])] = pair_df
+            crypto_df = Sdf.retype(pair_df.rename_axis("date").reset_index())
             for indicator in tech_indicator_list:
                 temp_indicator = crypto_df[indicator].values.tolist()
                 dataset[(pair, indicator)] = temp_indicator
@@ -152,7 +146,7 @@ class CCXTEngineer:
             "close_60_sma",
         ],
     ):
-        df = df.dropna()
+        df = df.dropna().sort_index()
         date_ary = df.index.values
         price_array = df[pd.MultiIndex.from_product([pair_list, ["close"]])].values
         tech_array = df[
