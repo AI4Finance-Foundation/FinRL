@@ -313,28 +313,34 @@ class AlpacaProcessor:
         df = data.copy()
         df_price_pivot = df.pivot(index="timestamp", columns="tic", values="close")
         # use returns to calculate turbulence
-        df_price_pivot = df_price_pivot.pct_change()
+        valid_prices = df_price_pivot.where(
+            (df_price_pivot > 0) & np.isfinite(df_price_pivot)
+        )
+        df_price_pivot = valid_prices.pct_change(fill_method=None)
 
-        unique_date = df.timestamp.unique()
-        # start after a fixed timestamp period
-        start = time_period
+        start = min(time_period, len(df_price_pivot))
         turbulence_index = [0] * start
-        # turbulence_index = [0]
         count = 0
-        for i in range(start, len(unique_date)):
-            current_price = df_price_pivot[df_price_pivot.index == unique_date[i]]
-            # use one year rolling window to calcualte covariance
-            hist_price = df_price_pivot[
-                (df_price_pivot.index < unique_date[i])
-                & (df_price_pivot.index >= unique_date[i - time_period])
-            ]
+        for i in range(start, len(df_price_pivot)):
+            current_price = df_price_pivot.iloc[[i]]
+            hist_price = df_price_pivot.iloc[i - time_period : i]
             # Drop tickers which has number missing values more than the "oldest" ticker
             filtered_hist_price = hist_price.iloc[
                 hist_price.isna().sum().min() :
             ].dropna(axis=1)
+            if len(filtered_hist_price) < 2:
+                turbulence_index.append(0)
+                continue
+            valid_cols = current_price.columns[np.isfinite(current_price.iloc[0])]
+            filtered_hist_price = filtered_hist_price.loc[
+                :, filtered_hist_price.columns.isin(valid_cols)
+            ]
+            if filtered_hist_price.empty:
+                turbulence_index.append(0)
+                continue
 
             cov_temp = filtered_hist_price.cov()
-            current_temp = current_price[[x for x in filtered_hist_price]] - np.mean(
+            current_temp = current_price[filtered_hist_price.columns] - np.mean(
                 filtered_hist_price, axis=0
             )
             temp = current_temp.values.dot(np.linalg.pinv(cov_temp)).dot(
