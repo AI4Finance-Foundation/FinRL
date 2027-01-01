@@ -329,7 +329,7 @@ class FeatureEngineer:
         # use returns to calculate turbulence
         df_price_pivot = df_price_pivot.pct_change()
 
-        unique_date = df.date.unique()
+        unique_date = df_price_pivot.index
         # start after a year
         start = 252
         if len(unique_date) < start:
