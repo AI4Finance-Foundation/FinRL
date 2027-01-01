@@ -17,20 +17,27 @@ from finrl.meta.data_processors.func import str2date
 from finrl.meta.preprocessor.yahoodownloader import YahooDownloader
 
 
+def _to_utc_dates(dates):
+    # pyfolio works on UTC labels. Keep the calendar date of time-zone-aware input,
+    # because converting it to UTC can move a bar to the previous or next day.
+    dates = pd.to_datetime(dates)
+    if dates.dt.tz is not None:
+        dates = dates.dt.tz_localize(None)
+    return dates.dt.tz_localize("UTC")
+
+
 def get_daily_return(df, value_col_name="account_value"):
     df = deepcopy(df)
     df["daily_return"] = df[value_col_name].pct_change(1)
-    df["date"] = pd.to_datetime(df["date"])
+    df["date"] = _to_utc_dates(df["date"])
     df.set_index("date", inplace=True, drop=True)
-    df.index = df.index.tz_localize("UTC")
     return pd.Series(df["daily_return"], index=df.index)
 
 
 def convert_daily_return_to_pyfolio_ts(df):
     strategy_ret = df.copy()
-    strategy_ret["date"] = pd.to_datetime(strategy_ret["date"])
+    strategy_ret["date"] = _to_utc_dates(strategy_ret["date"])
     strategy_ret.set_index("date", drop=False, inplace=True)
-    strategy_ret.index = strategy_ret.index.tz_localize("UTC")
     del strategy_ret["date"]
     return pd.Series(strategy_ret["daily_return"].values, index=strategy_ret.index)
 
@@ -55,7 +62,7 @@ def backtest_plot(
     value_col_name="account_value",
 ):
     df = deepcopy(account_value)
-    df["date"] = pd.to_datetime(df["date"])
+    df["date"] = _to_utc_dates(df["date"]).dt.normalize()
     test_returns = get_daily_return(df, value_col_name=value_col_name)
 
     # yfinance excludes the end date, so ask for one day more to keep the last day
@@ -66,7 +73,7 @@ def backtest_plot(
         end=baseline_end.strftime("%Y-%m-%d"),
     )
 
-    baseline_df["date"] = pd.to_datetime(baseline_df["date"], format="%Y-%m-%d")
+    baseline_df["date"] = _to_utc_dates(baseline_df["date"]).dt.normalize()
     baseline_df = pd.merge(df[["date"]], baseline_df, how="left", on="date")
     baseline_df = baseline_df.ffill().bfill()
     baseline_returns = get_daily_return(baseline_df, value_col_name="close")
