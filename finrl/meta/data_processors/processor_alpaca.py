@@ -231,15 +231,9 @@ class AlpacaProcessor:
     ):
         print("Started adding Indicators")
 
-        # Store the original data type of the 'timestamp' column
-        original_timestamp_dtype = df["timestamp"].dtype
-
         # Convert df to stock data format just once
-        stock = Sdf.retype(df)
+        stock = Sdf.retype(df.copy())
         unique_ticker = stock.tic.unique()
-
-        # Convert timestamp to a consistent datatype (timezone-naive) before entering the loop
-        df["timestamp"] = df["timestamp"].dt.tz_convert(None)
 
         print("Running Loop")
         for indicator in tech_indicator_list:
@@ -248,12 +242,14 @@ class AlpacaProcessor:
                 tic_data = stock[stock.tic == tic]
                 indicator_series = tic_data[indicator]
 
-                tic_timestamps = df.loc[df.tic == tic, "timestamp"]
+                tic_timestamps = df.loc[df.tic == tic, "timestamp"].reset_index(
+                    drop=True
+                )
 
                 indicator_df = pd.DataFrame(
                     {
                         "tic": tic,
-                        "date": tic_timestamps.values,
+                        "date": tic_timestamps,
                         indicator: indicator_series.values,
                     }
                 )
@@ -269,15 +265,6 @@ class AlpacaProcessor:
                 right_on=["tic", "date"],
                 how="left",
             ).drop(columns="date")
-
-        print("Restore Timestamps")
-        # Restore the original data type of the 'timestamp' column
-        if isinstance(original_timestamp_dtype, pd.DatetimeTZDtype):
-            if df["timestamp"].dt.tz is None:
-                df["timestamp"] = df["timestamp"].dt.tz_localize("UTC")
-            df["timestamp"] = df["timestamp"].dt.tz_convert(original_timestamp_dtype.tz)
-        else:
-            df["timestamp"] = df["timestamp"].astype(original_timestamp_dtype)
 
         print("Finished adding Indicators")
         return df
