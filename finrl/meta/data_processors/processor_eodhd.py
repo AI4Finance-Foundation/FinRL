@@ -276,11 +276,12 @@ class EodhdProcessor:
                 except Exception as e:
                     print(f"{filename}: Error reading file - {e}")
 
-        df.loc[df["ticker"] != "VIX", "volume"] = df.loc[
-            df["ticker"] != "VIX", "volume"
-        ].astype(int)
-
         df = pd.concat(df_list, ignore_index=True)
+        non_vix_mask = df["ticker"] != "VIX"
+        if non_vix_mask.all():
+            df["volume"] = df["volume"].astype(int)
+        elif non_vix_mask.any():
+            df.loc[non_vix_mask, "volume"] = df.loc[non_vix_mask, "volume"].astype(int)
 
         # Reset the Days integers
         unique_days = df["Day"].unique()
