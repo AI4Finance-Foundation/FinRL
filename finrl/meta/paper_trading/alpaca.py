@@ -159,6 +159,9 @@ class PaperTradingAlpaca:
         while True:
             # Figure out when the market will close so we can prepare to sell beforehand.
             clock = self.alpaca.get_clock()
+            if not clock.is_open:
+                self.awaitMarketOpen()
+                continue
             closingTime = clock.next_close.replace(
                 tzinfo=datetime.timezone.utc
             ).timestamp()
