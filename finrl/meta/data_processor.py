@@ -83,8 +83,9 @@ class DataProcessor:
             df, self.tech_indicator_list, if_vix
         )
         # fill nan and inf values with 0 for technical indicators
-        tech_nan_positions = np.isnan(tech_array)
-        tech_array[tech_nan_positions] = 0
-        tech_inf_positions = np.isinf(tech_array)
-        tech_array[tech_inf_positions] = 0
+        tech_array = np.array(tech_array, copy=True)
+        if tech_array.dtype == object:
+            tech_array[pd.isna(tech_array)] = np.nan
+            tech_array = tech_array.astype(float)
+        tech_array[~np.isfinite(tech_array)] = 0
         return price_array, tech_array, turbulence_array
