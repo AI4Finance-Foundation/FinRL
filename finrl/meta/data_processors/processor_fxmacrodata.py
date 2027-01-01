@@ -107,8 +107,12 @@ class FXMacroDataProcessor:
 
         df = data.copy()
         macro = macro_data.copy()
-        df["_fxmacrodata_date"] = pd.to_datetime(df[date_column]).dt.normalize()
-        macro["_fxmacrodata_date"] = pd.to_datetime(macro["date"]).dt.normalize()
+        df["_fxmacrodata_date"] = (
+            pd.to_datetime(df[date_column]).dt.tz_localize(None).dt.normalize()
+        )
+        macro["_fxmacrodata_date"] = (
+            pd.to_datetime(macro["date"]).dt.tz_localize(None).dt.normalize()
+        )
 
         for (currency, indicator), group in macro.groupby(["currency", "indicator"]):
             prefix = f"macro_{currency}_{indicator}"
@@ -133,10 +137,12 @@ class FXMacroDataProcessor:
             df[event_col] = df[event_col].fillna(0.0)
             fill_cols = [col for col in selected.columns if col.startswith(prefix)]
             fill_cols = [col for col in fill_cols if col != event_col]
+            # Align the filled values by the unique row index produced by merge.
+            ordered = df.sort_values("_fxmacrodata_date", kind="stable")
             if "tic" in df.columns:
-                df[fill_cols] = df.groupby("tic", group_keys=False)[fill_cols].ffill()
+                df[fill_cols] = ordered.groupby("tic", sort=False)[fill_cols].ffill()
             else:
-                df[fill_cols] = df[fill_cols].ffill()
+                df[fill_cols] = ordered[fill_cols].ffill()
 
         return df.drop(columns=["_fxmacrodata_date"])
 
