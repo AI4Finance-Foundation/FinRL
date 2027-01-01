@@ -265,12 +265,15 @@ class StockTradingEnvCashpenalty(gym.Env):
         actions = actions * self.hmax
 
         # Do nothing for shares with zero value
-        actions = np.where(self.closings > 0, actions, 0)
+        closings = self.closings
+        positive_closings = closings > 0
+        safe_closings = np.where(positive_closings, closings, 1.0)
+        actions = np.where(positive_closings, actions, 0)
 
         # discretize optionally
         if self.discrete_actions:
             # convert into integer because we can't buy fraction of shares
-            actions = actions // self.closings
+            actions = np.where(positive_closings, actions // safe_closings, 0)
             actions = actions.astype(int)
             # round down actions to the nearest multiplies of shares_increment
             actions = np.where(
@@ -280,7 +283,7 @@ class StockTradingEnvCashpenalty(gym.Env):
                 * self.shares_increment,
             )
         else:
-            actions = actions / self.closings
+            actions = np.where(positive_closings, actions / safe_closings, 0)
 
         # can't sell more than we have
         actions = np.maximum(actions, -np.array(self.holdings))
@@ -289,7 +292,7 @@ class StockTradingEnvCashpenalty(gym.Env):
         if self.turbulence_threshold is not None:
             # if turbulence goes over threshold, just clear out all positions
             if self.turbulence >= self.turbulence_threshold:
-                actions = -(np.array(self.holdings))
+                actions = np.where(positive_closings, -np.array(self.holdings), 0)
                 self.log_step(reason="TURBULENCE")
 
         return actions
