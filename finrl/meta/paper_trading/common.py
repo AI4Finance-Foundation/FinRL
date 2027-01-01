@@ -364,7 +364,7 @@ class AgentPPO(AgentBase):
 
             obj_critics += obj_critic.item()
             obj_actors += obj_actor.item()
-        a_std_log = getattr(self.act, "a_std_log", torch.zeros(1)).mean()
+        a_std_log = getattr(self.act, "action_std_log", torch.zeros(1)).detach().mean()
         return obj_critics / update_times, obj_actors / update_times, a_std_log.item()
 
     def get_advantages(
