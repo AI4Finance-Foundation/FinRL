@@ -56,20 +56,26 @@ class TushareDownloader:
             for the specified stock ticker
         """
         # Download and save the data in a pandas DataFrame:
-        data_df = pd.DataFrame()
+        frames = []
         for tic in tqdm(self.ticker_list, total=len(self.ticker_list)):
             temp_df = ts.get_hist_data(
                 tic[0:6], start=self.start_date, end=self.end_date
             )
+            if temp_df is None or temp_df.empty:
+                continue
+            temp_df = temp_df.copy()
             temp_df["tic"] = tic[0:6]
-            # data_df = data_df.append(temp_df)
-            data_df = pd.concat([data_df, temp_df], axis=0, ignore_index=True)
+            frames.append(temp_df)
 
+        if not frames:
+            raise ValueError("no data is fetched.")
+
+        data_df = pd.concat(frames, axis=0)
         data_df = data_df.reset_index(level="date")
 
         # create day of the week column (monday = 0)
         data_df = data_df.drop(
-            [
+            columns=[
                 "price_change",
                 "p_change",
                 "ma5",
@@ -78,8 +84,7 @@ class TushareDownloader:
                 "v_ma5",
                 "v_ma10",
                 "v_ma20",
-            ],
-            1,
+            ]
         )
         data_df["day"] = pd.to_datetime(data_df["date"]).dt.dayofweek
         # rank desc
