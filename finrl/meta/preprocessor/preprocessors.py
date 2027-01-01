@@ -83,11 +83,15 @@ class GroupByScaler(BaseEstimator, TransformerMixin):
                 raise ValueError(
                     f"No numeric features to scale after excluding group key {self.by!r}"
                 )
-            self.columns = columns
+        else:
+            columns = self.columns
         # fit one scaler for each group
+        scalers = {}
         for value in X[self.by].unique():
-            X_group = X.loc[X[self.by] == value, self.columns]
-            self.scalers[value] = self.scaler(**self.scaler_kwargs).fit(X_group)
+            X_group = X.loc[X[self.by] == value, columns]
+            scalers[value] = self.scaler(**self.scaler_kwargs).fit(X_group)
+        self.columns_ = columns
+        self.scalers = scalers
         return self
 
     def transform(self, X, y=None):
@@ -102,10 +106,11 @@ class GroupByScaler(BaseEstimator, TransformerMixin):
         """
         # apply scaler for each group
         X = X.copy()
+        columns = getattr(self, "columns_", self.columns)
         for value in X[self.by].unique():
             select_mask = X[self.by] == value
-            scaled = self.scalers[value].transform(X.loc[select_mask, self.columns])
-            for col, values in zip(self.columns, scaled.T):
+            scaled = self.scalers[value].transform(X.loc[select_mask, columns])
+            for col, values in zip(columns, scaled.T):
                 source_dtype = getattr(X[col].dtype, "numpy_dtype", X[col].dtype)
                 target_dtype = np.result_type(source_dtype, values.dtype)
                 if X[col].dtype != target_dtype:
