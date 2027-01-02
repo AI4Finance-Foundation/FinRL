@@ -47,6 +47,41 @@ def test_dummy_vec_env_completes_episode(env_class):
         env.close()
 
 
+@pytest.mark.parametrize(
+    "env_class", [StockTradingEnvCashpenalty, StockTradingEnvStopLoss]
+)
+@pytest.mark.parametrize("final_close, expected_assets", [(94, 9700), (110, 10500)])
+def test_terminal_valuation_uses_final_close(env_class, final_close, expected_assets):
+    dates = ["2024-01-01", "2024-01-02", "2024-01-03"]
+    data = pd.DataFrame(
+        {"date": dates, "tic": "AAA", "close": [100.0, 104.0, final_close]}
+    )
+    env = env_class(
+        df=data,
+        daily_information_cols=["close"],
+        hmax=5000,
+        initial_amount=10_000,
+        buy_cost_pct=0,
+        sell_cost_pct=0,
+        random_start=False,
+    )
+    env.reset(seed=5)
+    env.step(np.array([1.0]))
+    env.step(np.array([0.0]))
+    state, _, terminated, truncated, info = env.step(np.array([1.0]))
+
+    assert terminated and not truncated
+    np.testing.assert_array_equal(state, [5000, 50, final_close])
+    assert info["environment/total_assets"] == expected_assets
+    assert info["environment/GainLoss_pct"] == pytest.approx(
+        (expected_assets / 10_000 - 1) * 100
+    )
+    assets = env.save_asset_memory()
+    assert assets["date"].tolist() == dates
+    assert assets["total_assets"].tolist() == [10_000, 10_200, expected_assets]
+    assert env.save_action_memory()["date"].tolist() == dates[:-1]
+
+
 @pytest.fixture(scope="session")
 def ticker_list():
     return ["AAPL", "GOOG"]
