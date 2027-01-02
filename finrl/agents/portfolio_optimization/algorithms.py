@@ -102,7 +102,7 @@ class PolicyGradient:
             episodes: Number of episodes to simulate.
         """
         for i in tqdm(range(1, episodes + 1)):
-            obs = self.train_env.reset()  # observation
+            obs = self._unpack_reset(self.train_env.reset())  # observation
             self.train_pvm.reset()  # reset portfolio vector memory
             done = False
 
@@ -117,7 +117,9 @@ class PolicyGradient:
                 self.train_pvm.add(action)
 
                 # run simulation step
-                next_obs, reward, done, info = self.train_env.step(action)
+                next_obs, reward, done, info = self._unpack_step(
+                    self.train_env.step(action)
+                )
 
                 # add experience to replay buffer
                 trf_mu = info.get("trf_mu", 1.0)
@@ -192,7 +194,7 @@ class PolicyGradient:
         """
         self._setup_test(env, policy, online_training_period, lr, optimizer)
 
-        obs = self.test_env.reset()  # observation
+        obs = self._unpack_reset(self.test_env.reset())  # observation
         self.test_pvm.reset()  # reset portfolio vector memory
         done = False
         steps = 0
@@ -207,7 +209,7 @@ class PolicyGradient:
             self.test_pvm.add(action)
 
             # run simulation step
-            next_obs, reward, done, info = self.test_env.step(action)
+            next_obs, reward, done, info = self._unpack_step(self.test_env.step(action))
 
             # add experience to replay buffer
             trf_mu = info.get("trf_mu", 1.0)
@@ -219,6 +221,23 @@ class PolicyGradient:
                 self._gradient_ascent(test=True)
 
             obs = next_obs
+
+    @staticmethod
+    def _unpack_reset(reset_output):
+        if (
+            isinstance(reset_output, tuple)
+            and len(reset_output) == 2
+            and isinstance(reset_output[1], dict)
+        ):
+            return reset_output[0]
+        return reset_output
+
+    @staticmethod
+    def _unpack_step(step_output):
+        if len(step_output) == 5:
+            next_obs, reward, terminated, truncated, info = step_output
+            return next_obs, reward, terminated or truncated, info
+        return step_output
 
     def _gradient_ascent(self, test=False):
         """Performs the gradient ascent step in the policy gradient algorithm.
