@@ -326,15 +326,14 @@ class GPM(nn.Module):
         self.device = device
         self.softmax_temperature = softmax_temperature
 
-        num_relations = np.unique(edge_type).shape[0]
-
-        if isinstance(edge_index, np.ndarray):
-            edge_index = torch.from_numpy(edge_index)
-        self.edge_index = edge_index.to(self.device).long()
-
-        if isinstance(edge_type, np.ndarray):
-            edge_type = torch.from_numpy(edge_type)
-        self.edge_type = edge_type.to(self.device).long()
+        self.edge_index = torch.as_tensor(
+            edge_index, device=self.device, dtype=torch.long
+        )
+        edge_type = torch.as_tensor(edge_type, device=self.device, dtype=torch.long)
+        unique_edge_types, self.edge_type = torch.unique(
+            edge_type, sorted=True, return_inverse=True
+        )
+        num_relations = unique_edge_types.shape[0]
 
         if isinstance(nodes_to_select, np.ndarray):
             nodes_to_select = torch.from_numpy(nodes_to_select)
