@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from typing import List
 
 import gymnasium as gym
@@ -237,6 +238,7 @@ class StockTradingEnv(gym.Env):
         return buy_num_shares
 
     def _make_plot(self):
+        os.makedirs("results", exist_ok=True)
         plt.plot(self.asset_memory, "r")
         plt.savefig(f"results/account_value_trade_{self.episode}.png")
         plt.close()
@@ -287,6 +289,7 @@ class StockTradingEnv(gym.Env):
                 print("=================================")
 
             if (self.model_name != "") and (self.mode != ""):
+                os.makedirs("results", exist_ok=True)
                 df_actions = self.save_action_memory()
                 df_actions.to_csv(
                     "results/actions_{}_{}_{}.csv".format(
