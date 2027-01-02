@@ -17,11 +17,11 @@ def calc_stockname_from_filename(filename):
 def calc_all_filenames(path):
     dir_list = os.listdir(path)
     dir_list.sort()
+    abs_path = os.path.abspath(path)
     paths2 = []
-    for dir in dir_list:
-        filename = os.path.join(os.path.abspath(path), dir)
-        if ".csv" in filename and "#" not in filename and "~" not in filename:
-            paths2.append(filename)
+    for name in dir_list:
+        if name.endswith(".csv") and "#" not in name and "~" not in name:
+            paths2.append(os.path.join(abs_path, name))
     return paths2
 
 
