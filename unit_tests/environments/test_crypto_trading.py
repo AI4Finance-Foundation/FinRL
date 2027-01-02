@@ -86,11 +86,11 @@ def test_crypto_env_completes_and_resets_episode(env_class):
         env.close()
 
 
-def _multi_crypto_env(prices):
+def _multi_crypto_env(prices, initial_capital=1e9):
     prices = np.asarray(prices)
     return CryptoEnv(
         {"price_array": prices, "tech_array": np.zeros((len(prices), 1))},
-        initial_capital=1e9,
+        initial_capital=initial_capital,
     )
 
 
@@ -126,6 +126,33 @@ def test_multi_crypto_action_scale_skips_missing_first_prices():
 
     assert env.stocks == pytest.approx([100.0, 1000.0, 0.0])
     assert 1e9 - env.cash == pytest.approx((100 * 300 + 1000 * 20) * 1.001)
+
+
+def test_multi_crypto_affordable_fraction_of_a_coin_is_bought():
+    env = _multi_crypto_env([[60000.0]] * 2, initial_capital=50000.0)
+    env.step(np.array([0.5]))
+
+    assert env.stocks[0] == pytest.approx(0.5)
+    assert env.cash == pytest.approx(50000 - 30000 * 1.001)
+
+
+@pytest.mark.parametrize("dtype", [np.float32, np.float64])
+@pytest.mark.parametrize("price", [60000.0, 47046.73, 3423.85, 0.2773, 0.00000684])
+def test_multi_crypto_purchase_limited_by_cash_spends_all_of_it(price, dtype):
+    prices = np.full((4, 1), price, dtype=dtype)
+    env = _multi_crypto_env(prices, initial_capital=5000.0)
+    env.step(np.array([1.0]))
+
+    coins = env.stocks[0]
+    assert coins == pytest.approx(5000 / (price * 1.001))
+    assert env.cash == pytest.approx(0.0, abs=1e-2)
+    assert env.cash >= 0
+
+    # Without cash, further purchases must not reduce the position.
+    for _ in range(2):
+        env.step(np.array([1.0]))
+        assert env.stocks[0] >= coins
+        assert env.cash >= 0
 
 
 def test_bitcoin_sell_skips_zero_price():
