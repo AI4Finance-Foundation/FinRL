@@ -432,20 +432,19 @@ def train_agent(args: Config):
         eval_times=args.eval_times,
         cwd=args.cwd,
     )
-    torch.set_grad_enabled(False)
-    while True:  # start training
-        buffer_items = agent.explore_env(env, args.horizon_len)
+    with torch.no_grad():
+        while True:  # start training
+            buffer_items = agent.explore_env(env, args.horizon_len)
 
-        torch.set_grad_enabled(True)
-        logging_tuple = agent.update_net(buffer_items)
-        torch.set_grad_enabled(False)
+            with torch.enable_grad():
+                logging_tuple = agent.update_net(buffer_items)
 
-        evaluator.evaluate_and_save(agent.act, args.horizon_len, logging_tuple)
-        if (evaluator.total_step > args.break_step) or os.path.exists(
-            f"{args.cwd}/stop"
-        ):
-            torch.save(agent.act.state_dict(), args.cwd + "/actor.pth")
-            break  # stop training when reach `break_step` or `mkdir cwd/stop`
+            evaluator.evaluate_and_save(agent.act, args.horizon_len, logging_tuple)
+            if (evaluator.total_step > args.break_step) or os.path.exists(
+                f"{args.cwd}/stop"
+            ):
+                torch.save(agent.act.state_dict(), args.cwd + "/actor.pth")
+                break  # stop training when reach `break_step` or `mkdir cwd/stop`
 
 
 def render_agent(
