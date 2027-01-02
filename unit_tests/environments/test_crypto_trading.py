@@ -195,3 +195,37 @@ def test_bitcoin_sell_skips_zero_price_when_total_asset_is_zero():
     assert env.account == 0.0
     assert env.stocks == pytest.approx(holdings)
     assert env.total_asset == pytest.approx(holdings * 100.0)
+
+
+def test_multi_crypto_missing_price_keeps_the_last_known_value():
+    first = [100.0, 100.0, 104.0, 0.0, 0.0, 110.0, 110.0]
+    second = [20.0, 20.0, 20.0, 21.0, 21.0, 21.0, 21.0]
+    env = _multi_crypto_env(np.column_stack([first, second]))
+    env.reset()
+    env.step(np.array([1.0, 1.0]))  # 100 coins at 100 and 1000 coins at 20
+    env.step(np.zeros(2))  # the first coin rises to 104
+    wealth = env.total_asset
+
+    # Only the second coin moves while the first has no price.
+    _, reward, _, _, _ = env.step(np.zeros(2))
+    assert reward == pytest.approx(1000 * 2**-16)
+    assert env.total_asset == pytest.approx(wealth + 1000, rel=0, abs=1e-3)
+    _, reward, _, _, _ = env.step(np.zeros(2))
+    assert reward == 0
+
+    # The move of the first coin counts when its price is back.
+    _, reward, _, _, _ = env.step(np.zeros(2))
+    assert reward == pytest.approx(600 * 2**-16)
+    assert env.total_asset == pytest.approx(wealth + 1600, rel=0, abs=1e-3)
+
+
+def test_multi_crypto_episode_can_end_with_a_missing_price():
+    env = _multi_crypto_env([[100.0], [100.0], [0.0]])
+    for _ in range(2):  # the second episode must not inherit anything
+        env.reset()
+        env.step(np.array([1.0]))
+        _, _, done, _, _ = env.step(np.zeros(1))
+
+        assert done
+        assert env.total_asset == pytest.approx(1e9 - 100 * 100 * 0.001, abs=1e-3)
+        assert env.episode_return == pytest.approx(1 - 1e-8, abs=1e-12)
