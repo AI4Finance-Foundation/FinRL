@@ -94,26 +94,31 @@ class YahooFinanceProcessor:
             service=Service(ChromeDriverManager().install()), options=options
         )
 
-        # Navigate to the URL
-        driver.get(url)
-        driver.maximize_window()
-        time.sleep(5)  # Wait for redirection and page load
-
-        # Handle potential popup
         try:
-            RejectAll = driver.find_element(
-                By.XPATH, '//button[@class="btn secondary reject-all"]'
-            )
-            action = ActionChains(driver)
-            action.click(on_element=RejectAll)
-            action.perform()
-            time.sleep(5)
+            # Navigate to the URL
+            driver.get(url)
+            driver.maximize_window()
+            time.sleep(5)  # Wait for redirection and page load
 
-        except Exception as e:
-            print("Popup not found or handled:", e)
+            # Handle potential popup
+            try:
+                RejectAll = driver.find_element(
+                    By.XPATH, '//button[@class="btn secondary reject-all"]'
+                )
+                action = ActionChains(driver)
+                action.click(on_element=RejectAll)
+                action.perform()
+                time.sleep(5)
+
+            except Exception as e:
+                print("Popup not found or handled:", e)
+
+            page_source = driver.page_source
+        finally:
+            driver.quit()
 
         # Parse the page for the table
-        soup = BeautifulSoup(driver.page_source, "html.parser")
+        soup = BeautifulSoup(page_source, "html.parser")
         table = soup.find("table")
         if not table:
             raise Exception("No table found after handling redirection and popup.")
