@@ -77,6 +77,8 @@ class CryptoEnv(gym.Env):
         self.time += 1
 
         price = self.price_array[self.time]
+        # a price of 0 is missing data: coins held keep their last known price
+        self.current_price = np.where(price > 0, price, self.current_price)
         actions = np.asarray(actions) * self.action_norm_vector
 
         for index in np.where(actions < 0)[0]:  # sell_index:
@@ -99,7 +101,7 @@ class CryptoEnv(gym.Env):
         """update time"""
         done = self.time == self.price_array.shape[0] - 1
         state = self.get_state()
-        next_total_asset = self.cash + (self.stocks * self.price_array[self.time]).sum()
+        next_total_asset = self.cash + (self.stocks * self.current_price).sum()
         reward = (next_total_asset - self.total_asset) * 2**-16
         self.total_asset = next_total_asset
         self.gamma_return = self.gamma_return * self.gamma + reward
