@@ -168,8 +168,14 @@ class DRLlibv2:
         self.scheduler = scheduler
         self.num_samples = num_samples
         self.trainable = trainable
-        if isinstance(self.trainable, str):
-            self.trainable.upper()
+        if isinstance(trainable, str) and trainable.lower() in {
+            "a2c",
+            "ddpg",
+            "ppo",
+            "sac",
+            "td3",
+        }:
+            self.trainable = trainable.upper()
         self.num_cpus = num_cpus
         self.num_gpus = num_gpus
         self.dataframe_save = dataframe_save
