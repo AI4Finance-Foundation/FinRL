@@ -36,12 +36,11 @@ def calc_stocknames(path):
 
 def remove_all_files(remove, path_of_data):
     assert remove in [0, 1]
-    if remove == 1:
-        os.system("rm -f " + path_of_data + "/*")
-    dir_list = os.listdir(path_of_data)
-    for file in dir_list:
-        if "~" in file:
-            os.system("rm -f " + path_of_data + "/" + file)
+    for file in os.listdir(path_of_data):
+        if remove == 1 or "~" in file:
+            file_path = os.path.join(path_of_data, file)
+            if os.path.isfile(file_path) or os.path.islink(file_path):
+                os.unlink(file_path)
     dir_list = os.listdir(path_of_data)
 
     if remove == 1:
