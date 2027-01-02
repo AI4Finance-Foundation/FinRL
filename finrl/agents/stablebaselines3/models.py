@@ -15,8 +15,10 @@ from stable_baselines3 import SAC
 from stable_baselines3 import TD3
 from stable_baselines3.common.callbacks import BaseCallback
 from stable_baselines3.common.callbacks import CallbackList
+from stable_baselines3.common.callbacks import ConvertCallback
 from stable_baselines3.common.noise import NormalActionNoise
 from stable_baselines3.common.noise import OrnsteinUhlenbeckActionNoise
+from stable_baselines3.common.type_aliases import MaybeCallback
 from stable_baselines3.common.vec_env import DummyVecEnv
 
 from finrl import config
@@ -98,6 +100,22 @@ class TensorboardCallback(BaseCallback):
         return True
 
 
+def _build_train_callbacks(callbacks):
+    if callbacks is None:
+        return TensorboardCallback()
+    if isinstance(callbacks, BaseCallback) or callable(callbacks):
+        callbacks = [callbacks]
+    items = [TensorboardCallback()]
+    for callback in callbacks:
+        if isinstance(callback, BaseCallback):
+            items.append(callback)
+        elif callable(callback) and not isinstance(callback, type):
+            items.append(ConvertCallback(callback))
+        else:
+            raise TypeError("Expected a callback instance or function")
+    return CallbackList(items)
+
+
 class DRLAgent:
     """Provides implementations for DRL algorithms
 
@@ -162,18 +180,12 @@ class DRLAgent:
         model,
         tb_log_name,
         total_timesteps=5000,
-        callbacks: type[BaseCallback] = None,
+        callbacks: MaybeCallback = None,
     ):  # this function is static method, so it can be called without creating an instance of the class
         model = model.learn(
             total_timesteps=total_timesteps,
             tb_log_name=tb_log_name,
-            callback=(
-                CallbackList(
-                    [TensorboardCallback()] + [callback for callback in callbacks]
-                )
-                if callbacks is not None
-                else TensorboardCallback()
-            ),
+            callback=_build_train_callbacks(callbacks),
         )
         return model
 
@@ -296,18 +308,12 @@ class DRLEnsembleAgent:
         tb_log_name,
         iter_num,
         total_timesteps=5000,
-        callbacks: type[BaseCallback] = None,
+        callbacks: MaybeCallback = None,
     ):
         model = model.learn(
             total_timesteps=total_timesteps,
             tb_log_name=tb_log_name,
-            callback=(
-                CallbackList(
-                    [TensorboardCallback()] + [callback for callback in callbacks]
-                )
-                if callbacks is not None
-                else TensorboardCallback()
-            ),
+            callback=_build_train_callbacks(callbacks),
         )
         model.save(
             f"{config.TRAINED_MODEL_DIR}/{model_name.upper()}_{total_timesteps // 1000}k_{iter_num}"
