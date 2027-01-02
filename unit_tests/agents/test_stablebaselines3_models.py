@@ -154,8 +154,19 @@ def test_run_ensemble_strategy_skips_unconfigured_models_and_completes(
     assert (tmp_path / "results" / "account_value_trade_ensemble_10.csv").exists()
 
 
-def test_run_ensemble_strategy_selects_best_trained_model_when_all_sharpes_below_minus_one(
-    tmp_path, monkeypatch
+@pytest.mark.parametrize(
+    "a2c_score, ppo_score, expected",
+    [
+        (-1.5, -1.2, "PPO"),
+        (np.nan, -1.2, "PPO"),
+        (2.5, np.nan, "A2C"),
+        (np.nan, np.nan, "A2C"),
+        (-1.5, np.inf, "PPO"),
+        (0.5, 0.5, "A2C"),
+    ],
+)
+def test_run_ensemble_strategy_selects_best_trained_model(
+    tmp_path, monkeypatch, a2c_score, ppo_score, expected
 ):
     monkeypatch.chdir(tmp_path)
     (tmp_path / "results").mkdir()
@@ -163,7 +174,7 @@ def test_run_ensemble_strategy_selects_best_trained_model_when_all_sharpes_below
     df = _make_ensemble_df(12)
     agent = _make_ensemble_agent(df, rebalance_window=2, validation_window=4)
 
-    sharpe_by_model = {"a2c": -1.5, "ppo": -1.2}
+    sharpe_by_model = {"a2c": a2c_score, "ppo": ppo_score}
     monkeypatch.setattr(
         DRLEnsembleAgent,
         "get_validation_sharpe",
@@ -179,8 +190,8 @@ def test_run_ensemble_strategy_selects_best_trained_model_when_all_sharpes_below
         timesteps_dict={"a2c": 8, "ppo": 8},
     )
 
-    assert summary["Model Used"].tolist() == ["PPO"]
-    assert summary["A2C Sharpe"].tolist() == [-1.5]
-    assert summary["PPO Sharpe"].tolist() == [-1.2]
+    assert summary["Model Used"].tolist() == [expected]
+    np.testing.assert_equal(summary["A2C Sharpe"].to_numpy(dtype=float), [a2c_score])
+    np.testing.assert_equal(summary["PPO Sharpe"].to_numpy(dtype=float), [ppo_score])
     assert summary["DDPG Sharpe"].isna().all()
     assert (tmp_path / "results" / "account_value_trade_ensemble_6.csv").exists()

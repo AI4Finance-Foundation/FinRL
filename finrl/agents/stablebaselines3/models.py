@@ -703,9 +703,13 @@ class DRLEnsembleAgent:
             trained_models = [k for k in kwargs if model_dct[k]["model"] is not None]
             if not trained_models:
                 raise ValueError("At least one model_kwargs must be provided.")
-            sharpes = [model_dct[k]["sharpe"] for k in trained_models]
-            # Find the model with the highest sharpe ratio
-            max_mod = trained_models[int(np.argmax(sharpes))]
+            scored = [k for k in trained_models if not np.isnan(model_dct[k]["sharpe"])]
+            # Keep the first trained model when every score is undefined.
+            max_mod = max(
+                scored,
+                key=lambda k: model_dct[k]["sharpe"],
+                default=trained_models[0],
+            )
             model_use.append(max_mod.upper())
             model_ensemble = model_dct[max_mod]["model"]
             # Training and Validation ends
