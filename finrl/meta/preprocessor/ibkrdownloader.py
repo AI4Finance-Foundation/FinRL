@@ -84,37 +84,51 @@ class ibkrdownloader:
         """
         # Download and save the data in a pandas DataFrame:
         self.connect2ibkr()
-        data_df = pd.DataFrame()
-        duration = self.calculate_duration(self.start_date, self.end_date)
-        if duration > 365:
-            duration = f"{math.ceil(duration / 365)} Y"
-        else:
-            duration = f"{duration} D"
+        try:
+            frames = []
+            duration = self.calculate_duration(self.start_date, self.end_date)
+            if duration > 365:
+                duration = f"{math.ceil(duration / 365)} Y"
+            else:
+                duration = f"{duration} D"
 
-        end_date_time = datetime.strptime(self.end_date, "%Y-%m-%d")
-        for tic in self.ticker_list:
-            contract = self.createContract(tic)
-            self.ib.qualifyContracts(contract)
-            bars = self.ib.reqHistoricalData(
-                contract,
-                endDateTime=end_date_time,
-                durationStr=duration,
-                barSizeSetting=self.interval,
-                whatToShow="TRADES",
-                useRTH=False,
-                formatDate=1,
-            )
-            temp_df = util.df(bars)
-            print(f"************* {tic} *************")
-            temp_df["tic"] = [tic] * len(temp_df)
-            data_df = pd.concat([data_df, temp_df], ignore_index=True)
-        data_df = data_df[["date", "open", "high", "low", "close", "volume", "tic"]]
-        filter_df = data_df[data_df["date"] > pd.Timestamp(self.start_date).date()]
-        filter_df = filter_df.sort_values(by=["date", "tic"])
-        filter_df.index = filter_df["date"].factorize()[0]
+            end_date_time = datetime.strptime(self.end_date, "%Y-%m-%d")
+            for tic in self.ticker_list:
+                contract = self.createContract(tic)
+                self.ib.qualifyContracts(contract)
+                bars = self.ib.reqHistoricalData(
+                    contract,
+                    endDateTime=end_date_time,
+                    durationStr=duration,
+                    barSizeSetting=self.interval,
+                    whatToShow="TRADES",
+                    useRTH=False,
+                    formatDate=1,
+                )
+                temp_df = util.df(bars)
+                print(f"************* {tic} *************")
+                if temp_df is None or temp_df.empty:
+                    continue
+                temp_df = temp_df.copy()
+                temp_df["tic"] = [tic] * len(temp_df)
+                frames.append(temp_df)
 
-        self.disconnect()
-        return filter_df
+            columns = ["date", "open", "high", "low", "close", "volume", "tic"]
+            if not frames:
+                return pd.DataFrame(columns=columns)
+
+            data_df = pd.concat(frames, ignore_index=True)[columns]
+            start_ts = pd.Timestamp(self.start_date)
+            parsed_dates = pd.to_datetime(data_df["date"])
+            tz = parsed_dates.dt.tz
+            if tz is not None:
+                start_ts = start_ts.tz_localize(tz)
+            filter_df = data_df[parsed_dates > start_ts]
+            filter_df = filter_df.sort_values(by=["date", "tic"]).reset_index(drop=True)
+            filter_df.index = filter_df["date"].factorize()[0]
+            return filter_df
+        finally:
+            self.disconnect()
 
     def disconnect(self):
         self.ib.disconnect()
