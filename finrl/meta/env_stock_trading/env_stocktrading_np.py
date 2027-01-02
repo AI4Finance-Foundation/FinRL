@@ -142,9 +142,14 @@ class StockTradingEnv(gym.Env):
                         self.stocks_cool_down[index] = 0
 
         else:  # sell all when turbulence
-            self.amount += (self.stocks * price).sum() * (1 - self.sell_cost_pct)
-            self.stocks[:] = 0
-            self.stocks_cool_down[:] = 0
+            sell_mask = (self.stocks > 0) & (price > 0)
+            if np.any(sell_mask):
+                self.amount += (
+                    self.stocks[sell_mask].astype(np.float64)
+                    * price[sell_mask].astype(np.float64)
+                ).sum() * (1 - self.sell_cost_pct)
+                self.stocks[sell_mask] = 0
+                self.stocks_cool_down[sell_mask] = 0
 
         state = self.get_state(price)
         total_asset = self.amount + (self.stocks * price).sum()
