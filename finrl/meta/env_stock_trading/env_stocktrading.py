@@ -200,18 +200,15 @@ class StockTradingEnv(gym.Env):
         def _do_buy():
             if self.state[index + 1] > 0:
                 # Buy only if the price is > 0 (no missing data in this particular date)
-                available_amount = self.state[0] // (
-                    self.state[index + 1] * (1 + self.buy_cost_pct[index])
-                )  # when buying stocks, we should consider the cost of trading when calculating available_amount, or we may be have cash<0
-                # print('available_amount:{}'.format(available_amount))
+                unit_cost = self.state[index + 1] * (1 + self.buy_cost_pct[index])
+                available_amount = max(self.state[0] // unit_cost, 0)
+                # Floating-point floor division can undercount an exact fill.
+                if (available_amount + 1) * unit_cost <= self.state[0]:
+                    available_amount += 1
 
                 # update balance
                 buy_num_shares = min(available_amount, action)
-                buy_amount = (
-                    self.state[index + 1]
-                    * buy_num_shares
-                    * (1 + self.buy_cost_pct[index])
-                )
+                buy_amount = unit_cost * buy_num_shares
                 self.state[0] -= buy_amount
 
                 self.state[index + self.stock_dim + 1] += buy_num_shares
