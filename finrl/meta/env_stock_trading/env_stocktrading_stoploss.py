@@ -148,7 +148,7 @@ class StockTradingEnvStopLoss(gym.Env):
         else:
             self.starting_point = 0
         self.date_index = self.starting_point
-        self.turbulence = 0
+        self.turbulence = self._read_turbulence()
         self.episode += 1
         self.actions_memory = []
         self.transaction_memory = []
@@ -182,6 +182,11 @@ class StockTradingEnvStopLoss(gym.Env):
                 v += subset.loc[date, cols].tolist()
             assert len(v) == len(self.assets) * len(cols)
             return v
+
+    def _read_turbulence(self):
+        if self.turbulence_threshold is None:
+            return 0
+        return self.get_date_vector(self.date_index, cols=["turbulence"])[0]
 
     def return_terminal(self, reason="Last Date", reward=0):
         state = np.asarray(self.state_memory[-1], dtype=self.observation_space.dtype)
@@ -430,10 +435,7 @@ class StockTradingEnvStopLoss(gym.Env):
             self.avg_buy_price = np.where(holdings_updated > 0, self.avg_buy_price, 0)
 
             self.date_index += 1
-            if self.turbulence_threshold is not None:
-                self.turbulence = self.get_date_vector(
-                    self.date_index, cols=["turbulence"]
-                )[0]
+            self.turbulence = self._read_turbulence()
 
             # Update State
             state = np.asarray(
