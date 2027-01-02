@@ -100,7 +100,7 @@ class PortfolioOptimizationEnv(gym.Env):
             return_last_action: If True, observations also return the last performed
                 action. Note that, in that case, the observation space is a Dict.
             normalize_df: Defines the normalization method applied to input dataframe.
-                Possible values are "by_previous_time", "by_fist_time_window_value",
+                Possible values are "by_previous_time", "by_first_time_window_value",
                 "by_COLUMN_NAME" (where COLUMN_NAME must be changed to a real column
                 name) and a custom function. If None no normalization is done.
             reward_scaling: A scaling factor to multiply the reward function. This
@@ -508,7 +508,7 @@ class PortfolioOptimizationEnv(gym.Env):
             order: If true, the dataframe will be ordered by ticker list
                 and datetime.
             normalize: Defines the normalization method applied to the dataframe.
-                Possible values are "by_previous_time", "by_fist_time_window_value",
+                Possible values are "by_previous_time", "by_first_time_window_value",
                 "by_COLUMN_NAME" (where COLUMN_NAME must be changed to a real column
                 name) and a custom function. If None no normalization is done.
             tics_in_portfolio: List of ticker symbols to be considered as part of the
@@ -626,7 +626,7 @@ class PortfolioOptimizationEnv(gym.Env):
 
         Args:
             normalize: Defines the normalization method applied to the dataframe.
-                Possible values are "by_previous_time", "by_fist_time_window_value",
+                Possible values are "by_previous_time", "by_first_time_window_value",
                 "by_COLUMN_NAME" (where COLUMN_NAME must be changed to a real column
                 name) and a custom function. If None no normalization is done.
 
@@ -635,7 +635,10 @@ class PortfolioOptimizationEnv(gym.Env):
             argument representing the environment's dataframe.
         """
         if type(normalize) == str:
-            if normalize == "by_fist_time_window_value":
+            if normalize == "by_fist_time_window_value" or (
+                normalize == "by_first_time_window_value"
+                and "first_time_window_value" not in self._df.columns
+            ):
                 print(
                     "Normalizing {} by first time window value...".format(
                         self._features
