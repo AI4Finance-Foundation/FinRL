@@ -320,34 +320,49 @@ class WrdsProcessor:
 
     def add_vix(self, data):
         vix_df = self.download_data(
-            ["vix"], self.start, self.end_date, self.time_interval
+            start_date=self.start,
+            end_date=self.end,
+            ticker_list=["VIXY"],
+            time_interval=self.time_interval,
         )
         cleaned_vix = self.clean_data(vix_df)
-        vix = cleaned_vix[["date", "close"]]
+        merge_column = "date" if "date" in data.columns else "time"
+        vix = cleaned_vix[["time", "close"]].rename(
+            columns={"time": merge_column, "close": "VIXY"}
+        )
 
         df = data.copy()
-        df = df.merge(vix, on="date")
-        df = df.sort_values(["date", "tic"]).reset_index(drop=True)
+        df = df.merge(vix, on=merge_column, how="left", validate="many_to_one")
+        if df["VIXY"].isna().any():
+            raise ValueError("VIXY prices are missing for some WRDS bars")
+        df = df.sort_values([merge_column, "tic"]).reset_index(drop=True)
 
         return df
 
-    def df_to_array(self, df, tech_indicator_list):
-        unique_ticker = df.tic.unique()
-        print(unique_ticker)
-        if_first_time = True
-        for tic in unique_ticker:
-            if if_first_time:
-                price_array = df[df.tic == tic][["close"]].values
-                # price_ary = df[df.tic==tic]['close'].values
-                tech_array = df[df.tic == tic][tech_indicator_list].values
-                turbulence_array = df[df.tic == tic]["turbulence"].values
-                if_first_time = False
-            else:
-                price_array = np.hstack(
-                    [price_array, df[df.tic == tic][["close"]].values]
+    def df_to_array(self, df, tech_indicator_list, if_vix=False):
+        if df.empty or df["tic"].isna().any():
+            raise ValueError("WRDS array inputs must include bars with ticker labels")
+
+        time_keys = [key for key in ("date", "time") if key in df.columns]
+        frames = [
+            group.sort_values(time_keys, kind="stable") if time_keys else group
+            for _, group in df.groupby("tic", sort=False, observed=True)
+        ]
+        if time_keys:
+            times = frames[0][time_keys].reset_index(drop=True)
+            if (
+                times.isna().any().any()
+                or times.duplicated().any()
+                or any(
+                    not times.equals(group[time_keys].reset_index(drop=True))
+                    for group in frames[1:]
                 )
-                tech_array = np.hstack(
-                    [tech_array, df[df.tic == tic][tech_indicator_list].values]
-                )
-        print("Successfully transformed into array")
-        return price_array, tech_array, turbulence_array
+            ):
+                raise ValueError("WRDS requires one bar per ticker at each timestamp")
+
+        volatility_column = "VIXY" if if_vix else "turbulence"
+        return (
+            np.column_stack([group["close"].to_numpy() for group in frames]),
+            np.hstack([group[tech_indicator_list].to_numpy() for group in frames]),
+            frames[0][volatility_column].to_numpy(),
+        )
